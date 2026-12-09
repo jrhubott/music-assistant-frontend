@@ -1,3 +1,4 @@
+import type { InterfaceSettingsPage } from "@/composables/useInterfaceSettings";
 import {
   AUDIOBOOK_ARTIST_LISTING_ROUTE,
   AUDIOBOOK_ARTIST_ROUTE,
@@ -527,6 +528,14 @@ export const routes: RouteRecordRaw[] = [
         ],
       },
       {
+        path: "/live-sources",
+        name: "livesources",
+        component: () =>
+          import(
+            /* webpackChunkName: "livesources" */ "@/views/LiveSources.vue"
+          ),
+      },
+      {
         path: "/genres",
         children: [
           {
@@ -584,7 +593,17 @@ export const routes: RouteRecordRaw[] = [
               import(
                 /* webpackChunkName: "profileinterface" */ "@/views/profile/InterfaceSettings.vue"
               ),
-            props: { storage: "account" },
+            props: { page: "interface" satisfies InterfaceSettingsPage },
+          },
+          {
+            path: "profile/tap-and-play",
+            name: "profiletapandplay",
+            component: () =>
+              import(
+                /* webpackChunkName: "profileinterface" */ "@/views/profile/InterfaceSettings.vue"
+              ),
+            props: { page: "tap_and_play" satisfies InterfaceSettingsPage },
+            meta: { requiresScope: Scope.QUEUES_CONTROL },
           },
           {
             path: "profile/device",
@@ -593,7 +612,7 @@ export const routes: RouteRecordRaw[] = [
               import(
                 /* webpackChunkName: "profileinterface" */ "@/views/profile/InterfaceSettings.vue"
               ),
-            props: { storage: "device" },
+            props: { page: "device" satisfies InterfaceSettingsPage },
           },
           {
             path: "profile/security",
@@ -681,6 +700,16 @@ export const routes: RouteRecordRaw[] = [
                 /* webpackChunkName: "settingspageform" */ "@/views/settings/SettingsPageFormView.vue"
               ),
             props: { page: "playback" satisfies SettingsPageId },
+            meta: { requiresScope: Scope.CONFIG_CORE_WRITE },
+          },
+          {
+            path: "players/play-and-queue",
+            name: "playandqueuesettings",
+            component: () =>
+              import(
+                /* webpackChunkName: "settingspageform" */ "@/views/settings/SettingsPageFormView.vue"
+              ),
+            props: { page: "play_and_queue" satisfies SettingsPageId },
             meta: { requiresScope: Scope.CONFIG_CORE_WRITE },
           },
           {
@@ -815,6 +844,16 @@ export const routes: RouteRecordRaw[] = [
             meta: { requiresScope: Scope.CONFIG_PROVIDERS_OWN },
           },
           {
+            path: "sendspin/sync",
+            name: "sendspin-sync",
+            component: () =>
+              import(
+                /* webpackChunkName: "sendspin-sync" */ "@/views/SendspinSyncView.vue"
+              ),
+            // the server refuses the calibration commands below this scope
+            meta: { requiresScope: Scope.CONFIG_PLAYERS_WRITE },
+          },
+          {
             path: "editplayer/:playerId",
             name: "editplayer",
             component: () =>
@@ -845,6 +884,26 @@ export const routes: RouteRecordRaw[] = [
             meta: { requiresScope: Scope.CONFIG_PLAYERS_WRITE },
           },
           {
+            path: "editplayer/:playerId/outputs",
+            name: "editplayeroutputs",
+            component: () =>
+              import(
+                /* webpackChunkName: "editplayer" */ "@/views/settings/EditPlayerOutputs.vue"
+              ),
+            props: true,
+            meta: { requiresScope: Scope.CONFIG_PLAYERS_WRITE },
+          },
+          {
+            path: "editplayer/:playerId/controls",
+            name: "editplayercontrols",
+            component: () =>
+              import(
+                /* webpackChunkName: "editplayer" */ "@/views/settings/EditPlayerControls.vue"
+              ),
+            props: true,
+            meta: { requiresScope: Scope.CONFIG_PLAYERS_WRITE },
+          },
+          {
             path: "editqueue/:queueId",
             name: "editqueue",
             component: () =>
@@ -863,16 +922,6 @@ export const routes: RouteRecordRaw[] = [
               ),
             props: true,
             meta: { requiresScope: Scope.CONFIG_CORE_WRITE },
-          },
-          {
-            path: "addgroup/:provider",
-            name: "addgroup",
-            component: () =>
-              import(
-                /* webpackChunkName: "addgroup" */ "@/views/settings/AddPlayerGroup.vue"
-              ),
-            props: true,
-            meta: { requiresScope: Scope.CONFIG_PLAYERS_WRITE },
           },
           // the provider lists shared an earlier address, by the type in its
           // query, which their own pages leave out
