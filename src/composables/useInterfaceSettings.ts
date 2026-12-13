@@ -32,6 +32,11 @@ import {
   expertModeSetting,
 } from "@/helpers/expert_mode";
 import {
+  DEFAULT_RATING_CONTROLS,
+  RATING_CONTROLS_PREFERENCE,
+  RatingControls,
+} from "@/helpers/rating_controls";
+import {
   ConfigEntry,
   ConfigEntryType,
   ConfigValueType,
@@ -65,6 +70,7 @@ const RELOAD_EXEMPT_PREFERENCE_KEYS = new Set([
   "volume_haptics",
   SHOW_QUEUE_BUTTONS,
   MAIN_PLAY_BUTTON,
+  RATING_CONTROLS_PREFERENCE,
   ...CLICK_ACTION_PREFERENCES.map(({ key }) => key),
 ]);
 
@@ -207,6 +213,23 @@ function buildAccountEntries(): ConfigEntry[] {
       category: "preferences",
       value:
         (store.currentUser?.preferences?.show_letter_index as boolean) ?? false,
+    },
+    {
+      key: RATING_CONTROLS_PREFERENCE,
+      type: ConfigEntryType.STRING,
+      label: RATING_CONTROLS_PREFERENCE,
+      default_value: DEFAULT_RATING_CONTROLS,
+      required: false,
+      options: [
+        { title: "Heart menu", value: RatingControls.HEART_MENU },
+        { title: "Thumbs up and down", value: RatingControls.THUMBS },
+      ],
+      multi_value: false,
+      category: "preferences",
+      value:
+        (store.currentUser?.preferences?.[
+          RATING_CONTROLS_PREFERENCE
+        ] as string) || DEFAULT_RATING_CONTROLS,
     },
     {
       key: "audiobook_chapter_progress",

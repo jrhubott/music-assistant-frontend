@@ -13,6 +13,10 @@ import {
 import { authManager } from "@/plugins/auth";
 import { eventbus } from "@/plugins/eventbus";
 import { store } from "@/plugins/store";
+import {
+  RATING_CONTROLS_PREFERENCE,
+  RatingControls,
+} from "@/helpers/rating_controls";
 import { dropdownMenuStubs } from "../fixtures/dropdownMenu";
 import { artist } from "../fixtures/artist";
 import { queueItem } from "../fixtures/queueItem";
@@ -193,9 +197,37 @@ beforeEach(async () => {
     scopeChecker(BUILTIN_ROLE_SCOPES.user),
   );
   getCurrentlyPlayingTrack.mockResolvedValue(null);
-  mockStore.currentUser = user();
+  // these tests are about the heart menu, which is no longer the default
+  mockStore.currentUser = user({
+    preferences: { [RATING_CONTROLS_PREFERENCE]: RatingControls.HEART_MENU },
+  });
   mockStore.activePlayer = undefined;
   await setPlaying(track());
+});
+
+describe("FavoriteMenuBtn rating controls", () => {
+  it.each([
+    { preferences: {}, thumbs: true },
+    { preferences: { [RATING_CONTROLS_PREFERENCE]: null }, thumbs: true },
+    {
+      preferences: { [RATING_CONTROLS_PREFERENCE]: RatingControls.THUMBS },
+      thumbs: true,
+    },
+    {
+      preferences: { [RATING_CONTROLS_PREFERENCE]: RatingControls.HEART_MENU },
+      thumbs: false,
+    },
+  ])(
+    "shows the thumbs $thumbs for preferences $preferences",
+    ({ preferences, thumbs }) => {
+      mockStore.currentUser = user({ preferences });
+
+      const wrapper = mountButton();
+
+      expect(wrapper.find("svg.lucide-thumbs-up").exists()).toBe(thumbs);
+      expect(wrapper.find("svg.lucide-heart").exists()).toBe(!thumbs);
+    },
+  );
 });
 
 describe("FavoriteMenuBtn", () => {

@@ -765,6 +765,14 @@
                 "relative": "Relative (drag to adjust)"
             }
         },
+        "rating_controls": {
+            "label": "Like and dislike buttons",
+            "description": "How the players let you like or dislike what is playing. Heart menu: one heart that opens a menu with like, dislike and add to playlist. Thumbs up and down: two buttons, one click each; click a lit thumb again to remove the rating.",
+            "options": {
+                "heart_menu": "Heart menu",
+                "thumbs": "Thumbs up and down"
+            }
+        },
         "volume_haptics": {
             "label": "Volume haptic feedback",
             "description": "Vibrate while adjusting the volume slider. Touch devices with a vibration motor only."
@@ -1573,6 +1581,9 @@
     "favorites_remove": "Remove from favorites",
     "favorites_dislike": "Dislike",
     "favorites_dislike_remove": "Remove dislike",
+    "rating": "Rating",
+    "rating_like": "Like",
+    "rating_like_remove": "Remove like",
     "favorites_menu": "Favorite options",
     "favorites_menu_liked": "Favorite options, liked",
     "favorites_menu_disliked": "Favorite options, disliked",
