@@ -10,7 +10,8 @@
         "feature/party-kiosk-link",
         "feature/party-enhancements",
         "feature/party-host-controls",
-        "feature/queue-actions"
+        "feature/queue-actions",
+        "feature/rating-buttons"
       ],
       "rebase_features": [],
       "test_command": "pnpm install --frozen-lockfile --silent && pnpm test:run && pnpm exec vue-tsc --noEmit"
