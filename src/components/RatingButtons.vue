@@ -63,6 +63,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   "update:favorite": [favorite: boolean | null];
+  /** The server took a dislike of the item. */
+  disliked: [item: FavoritableItem];
 }>();
 
 const state = computed(() =>
@@ -99,6 +101,7 @@ const press = async (pressed: boolean) => {
       await api.addItemToFavorites(item);
     } else if (next === false) {
       await api.setFavorite(item, false);
+      emit("disliked", item);
     } else if (!(await clearFavorite(item))) {
       // the library holds no counterpart, so the state is still on the server
       markFavorite(item, previous);

@@ -9,6 +9,7 @@
     :variant="variant"
     size="icon-lg"
     :icon-class="iconClass"
+    @disliked="onDisliked"
   />
   <!-- the state lives outside the queue item, so the menu is told what to show
        rather than reading it from the item itself -->
@@ -59,7 +60,9 @@ import {
 import { useCurrentItemFavorite } from "@/composables/useCurrentItemFavorite";
 import { useRadioSongFavorite } from "@/composables/useRadioSongFavorite";
 import { useRatingControls } from "@/composables/useRatingControls";
-import { canHoldFavorite } from "@/helpers/favorites";
+import { canHoldFavorite, type FavoritableItem } from "@/helpers/favorites";
+import api from "@/plugins/api";
+import { store } from "@/plugins/store";
 import { Heart, PlusCircle } from "@lucide/vue";
 import { computed } from "vue";
 
@@ -92,7 +95,7 @@ const {
   unlike: unlikeSong,
   addToPlaylist: addSongToPlaylist,
 } = useRadioSongFavorite();
-const { showThumbs } = useRatingControls();
+const { showThumbs, skipOnDislike } = useRatingControls();
 
 // nothing playing still gets the thumbs, disabled, so the bar does not change
 // shape between songs
@@ -107,4 +110,13 @@ const showRatingButtons = computed(
     !songLabel.value &&
     (!currentItem.value || !!ratedItem.value),
 );
+
+// a thumbs down moves on from the song, unless the user turned that off or the
+// player moved on by itself while the server answered
+const onDisliked = async (item: FavoritableItem) => {
+  const playerId = store.activePlayer?.player_id;
+  if (!skipOnDislike.value || !playerId) return;
+  if (currentItem.value?.uri !== item.uri) return;
+  await api.playerCommandNext(playerId);
+};
 </script>

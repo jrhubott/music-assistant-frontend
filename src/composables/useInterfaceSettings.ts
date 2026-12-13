@@ -23,8 +23,10 @@ import {
 } from "@/helpers/expert_mode";
 import {
   DEFAULT_RATING_CONTROLS,
+  DEFAULT_SKIP_ON_DISLIKE,
   RATING_CONTROLS_PREFERENCE,
   RatingControls,
+  SKIP_ON_DISLIKE_PREFERENCE,
 } from "@/helpers/rating_controls";
 import {
   ConfigEntry,
@@ -59,6 +61,7 @@ const RELOAD_EXEMPT_PREFERENCE_KEYS = new Set([
   "volume_slider_mode",
   "volume_haptics",
   RATING_CONTROLS_PREFERENCE,
+  SKIP_ON_DISLIKE_PREFERENCE,
   ...CLICK_ACTION_PREFERENCES.map(({ key }) => key),
 ]);
 
@@ -218,6 +221,20 @@ function buildAccountEntries(): ConfigEntry[] {
         (store.currentUser?.preferences?.[
           RATING_CONTROLS_PREFERENCE
         ] as string) || DEFAULT_RATING_CONTROLS,
+    },
+    {
+      key: SKIP_ON_DISLIKE_PREFERENCE,
+      type: ConfigEntryType.BOOLEAN,
+      label: SKIP_ON_DISLIKE_PREFERENCE,
+      default_value: DEFAULT_SKIP_ON_DISLIKE,
+      required: false,
+      options: [],
+      multi_value: false,
+      category: "preferences",
+      value:
+        (store.currentUser?.preferences?.[
+          SKIP_ON_DISLIKE_PREFERENCE
+        ] as boolean) ?? DEFAULT_SKIP_ON_DISLIKE,
     },
     {
       key: "audiobook_chapter_progress",

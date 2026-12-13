@@ -200,6 +200,7 @@ describe("InterfaceSettings", () => {
       "show_waveform",
       "show_letter_index",
       "rating_controls",
+      "skip_on_dislike",
       "audiobook_chapter_progress",
       "volume_slider_mode",
       "volume_haptics",

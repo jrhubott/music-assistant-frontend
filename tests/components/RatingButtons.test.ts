@@ -72,6 +72,31 @@ describe("RatingButtons", () => {
     expect(wrapper.emitted("update:favorite")).toEqual([[true]]);
   });
 
+  it("reports a dislike once the server took it", async () => {
+    const item = track({ favorite: null });
+    const wrapper = mountThumbs(item);
+
+    await press(wrapper, "down");
+
+    expect(wrapper.emitted("disliked")).toEqual([[item]]);
+  });
+
+  it.each([
+    { favorite: false, direction: "down" as const, refused: false },
+    { favorite: null, direction: "up" as const, refused: false },
+    { favorite: null, direction: "down" as const, refused: true },
+  ])(
+    "reports no dislike for $direction from $favorite (refused: $refused)",
+    async ({ favorite, direction, refused }) => {
+      if (refused) apiMock.setFavorite.mockRejectedValueOnce(new Error("no"));
+      const wrapper = mountThumbs(track({ favorite }));
+
+      await press(wrapper, direction);
+
+      expect(wrapper.emitted("disliked")).toBeUndefined();
+    },
+  );
+
   it("dislikes a liked item with the thumbs down", async () => {
     const item = track({ favorite: true });
     const wrapper = mountThumbs(item);

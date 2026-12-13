@@ -9,6 +9,12 @@ export enum RatingControls {
   THUMBS = "thumbs",
 }
 
+/** The user preference that has a thumbs down skip the song it dislikes. */
+export const SKIP_ON_DISLIKE_PREFERENCE = "skip_on_dislike";
+
+/** Whether a thumbs down skips the song for a user who has not chosen. */
+export const DEFAULT_SKIP_ON_DISLIKE = true;
+
 /** What the players offer to a user who has not chosen. */
 export const DEFAULT_RATING_CONTROLS = RatingControls.THUMBS;
 
