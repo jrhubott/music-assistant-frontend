@@ -9,6 +9,9 @@ export enum RatingControls {
   THUMBS = "thumbs",
 }
 
+/** What the players offer to a user who has not chosen. */
+export const DEFAULT_RATING_CONTROLS = RatingControls.THUMBS;
+
 /**
  * The state a thumb press leads to: pressing the thumb that is already on
  * takes it off again.

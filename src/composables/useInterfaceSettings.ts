@@ -22,6 +22,7 @@ import {
   expertModeSetting,
 } from "@/helpers/expert_mode";
 import {
+  DEFAULT_RATING_CONTROLS,
   RATING_CONTROLS_PREFERENCE,
   RatingControls,
 } from "@/helpers/rating_controls";
@@ -205,7 +206,7 @@ function buildAccountEntries(): ConfigEntry[] {
       key: RATING_CONTROLS_PREFERENCE,
       type: ConfigEntryType.STRING,
       label: RATING_CONTROLS_PREFERENCE,
-      default_value: RatingControls.HEART_MENU,
+      default_value: DEFAULT_RATING_CONTROLS,
       required: false,
       options: [
         { title: "Heart menu", value: RatingControls.HEART_MENU },
@@ -216,7 +217,7 @@ function buildAccountEntries(): ConfigEntry[] {
       value:
         (store.currentUser?.preferences?.[
           RATING_CONTROLS_PREFERENCE
-        ] as string) || RatingControls.HEART_MENU,
+        ] as string) || DEFAULT_RATING_CONTROLS,
     },
     {
       key: "audiobook_chapter_progress",

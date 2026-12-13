@@ -1,5 +1,5 @@
 <template>
-  <!-- a thumbs up and a thumbs down where the user chose them, for an item that
+  <!-- a thumbs up and a thumbs down unless the user chose the heart, for an item that
        holds a rating; a station's song and a podcast episode keep the menu -->
   <RatingButtons
     v-if="showRatingButtons"
