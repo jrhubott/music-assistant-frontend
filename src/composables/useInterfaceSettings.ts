@@ -22,6 +22,10 @@ import {
   expertModeSetting,
 } from "@/helpers/expert_mode";
 import {
+  RATING_CONTROLS_PREFERENCE,
+  RatingControls,
+} from "@/helpers/rating_controls";
+import {
   ConfigEntry,
   ConfigEntryType,
   ConfigValueType,
@@ -53,6 +57,7 @@ const PAGE_ENTRIES: Record<InterfaceSettingsPage, () => ConfigEntry[]> = {
 const RELOAD_EXEMPT_PREFERENCE_KEYS = new Set([
   "volume_slider_mode",
   "volume_haptics",
+  RATING_CONTROLS_PREFERENCE,
   ...CLICK_ACTION_PREFERENCES.map(({ key }) => key),
 ]);
 
@@ -195,6 +200,23 @@ function buildAccountEntries(): ConfigEntry[] {
       category: "preferences",
       value:
         (store.currentUser?.preferences?.show_letter_index as boolean) ?? false,
+    },
+    {
+      key: RATING_CONTROLS_PREFERENCE,
+      type: ConfigEntryType.STRING,
+      label: RATING_CONTROLS_PREFERENCE,
+      default_value: RatingControls.HEART_MENU,
+      required: false,
+      options: [
+        { title: "Heart menu", value: RatingControls.HEART_MENU },
+        { title: "Thumbs up and down", value: RatingControls.THUMBS },
+      ],
+      multi_value: false,
+      category: "preferences",
+      value:
+        (store.currentUser?.preferences?.[
+          RATING_CONTROLS_PREFERENCE
+        ] as string) || RatingControls.HEART_MENU,
     },
     {
       key: "audiobook_chapter_progress",
