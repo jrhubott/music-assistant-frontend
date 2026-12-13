@@ -2434,6 +2434,16 @@ export class MusicAssistantApi {
     // Delete item (by id or index) from the queue.
     this.playerQueueCommand(queueId, "delete_item", { item_id_or_index });
   }
+  public queueCommandRemoveItem(
+    queueId: string,
+    queue_item_id: string,
+  ): Promise<void> {
+    // Delete one queue item; resolves once the server has removed it.
+    return this.sendCommand("player_queues/delete_item", {
+      queue_id: queueId,
+      item_id_or_index: queue_item_id,
+    });
+  }
 
   public queueCommandSeek(queueId: string, position: number) {
     // Handle SEEK command for given queue.

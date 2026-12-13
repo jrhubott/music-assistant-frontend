@@ -232,6 +232,12 @@
    them. Below 600px vue-sonner adds its own safe-area inset to the mobile
    offset, so that same inset comes off there; !important outranks the offsets
    vue-sonner sets inline */
+/* an open dialog turns pointer events off on the page body; toasts take
+   clicks all the same, so their buttons (undo, view) work over a dialog */
+[data-sonner-toaster] [data-sonner-toast] {
+  pointer-events: auto;
+}
+
 :root[data-player-bar-overlay] .toaster--above-bars {
   --offset-bottom: calc(
     var(--bottom-bars-height) + var(--mobile-dock-rim) + 8px

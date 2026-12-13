@@ -10,6 +10,12 @@ import { describe, expect, it, vi } from "vitest";
 import { artist } from "../../fixtures/artist";
 import { track } from "../../fixtures/track";
 
+// the queue buttons are off here; their own tests cover them
+vi.mock("@/composables/useQueueActions", async () => {
+  const { ref } = await import("vue");
+  return { showQueueButtons: ref(false), queueMedia: vi.fn() };
+});
+
 vi.mock("@/plugins/api", () => {
   const api = { providers: {} };
   return { api, default: api };

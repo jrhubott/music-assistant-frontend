@@ -87,6 +87,7 @@
             icon-class="size-4.5"
             class="size-7 rounded-full text-muted-foreground data-[active=true]:text-primary"
           />
+          <QueueActionButtons v-if="canPlay(item)" :item="item" compact />
           <RowPlayButton
             v-if="canPlay(item)"
             :item="item"
@@ -125,6 +126,7 @@ import ExplicitBadge from "@/components/details/ExplicitBadge.vue";
 import FavoriteMenu from "@/components/FavoriteMenu.vue";
 import MediaItemThumb from "@/components/MediaItemThumb.vue";
 import ProviderIcon from "@/components/ProviderIcon.vue";
+import QueueActionButtons from "@/components/QueueActionButtons.vue";
 import RowPlayButton from "@/components/RowPlayButton.vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import ViewAllLink from "@/components/ViewAllLink.vue";
