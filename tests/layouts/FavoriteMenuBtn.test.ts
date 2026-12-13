@@ -193,6 +193,12 @@ beforeEach(async () => {
     scopeChecker(BUILTIN_ROLE_SCOPES.user),
   );
   getCurrentlyPlayingTrack.mockResolvedValue(null);
+  // the server agrees with the state the playing item holds
+  vi.mocked(api.getLibraryItem).mockImplementation(async () =>
+    mockStore.curQueueItem?.media_item
+      ? (mockStore.curQueueItem.media_item as Track)
+      : null,
+  );
   mockStore.currentUser = user();
   mockStore.activePlayer = undefined;
   await setPlaying(track());
