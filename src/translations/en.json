@@ -2162,7 +2162,12 @@
         "view_queue": "View queue",
         "failed": "Couldn't add that to the queue",
         "reorder_failed": "Queued, but couldn't keep your play next order",
-        "no_player": "Select a player first"
+        "no_player": "Select a player first",
+        "next_on_player": "Play next on {player}",
+        "add_on_player": "Add to queue on {player}",
+        "next_on_this_device": "Play next on this device",
+        "add_on_this_device": "Add to queue on this device",
+        "more_play_options": "More play options"
     },
     "queue_option": {
         "play": "Play now (keep queue)",
