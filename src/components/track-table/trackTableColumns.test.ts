@@ -118,3 +118,24 @@ describe("trackTableGridTemplate", () => {
     );
   });
 });
+
+describe("queue columns", () => {
+  it("leaves them out while the queue buttons are off", () => {
+    const columns = visibleTrackColumns([], 1000, false, false);
+    expect(columns).not.toContain("queue");
+    expect(columns).not.toContain("queueMenu");
+  });
+
+  it("shows both buttons on a wide table", () => {
+    const columns = visibleTrackColumns([], 1000, false, true);
+    expect(columns).toContain("queue");
+    expect(columns).not.toContain("queueMenu");
+  });
+
+  it("folds them into one menu button on a narrow table", () => {
+    const columns = visibleTrackColumns([], 400, true, true);
+    expect(columns).toContain("queueMenu");
+    expect(columns).not.toContain("queue");
+    expect(columns.indexOf("queueMenu")).toBeLessThan(columns.indexOf("play"));
+  });
+});
