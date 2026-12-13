@@ -696,6 +696,7 @@
         "provider_maintained_by": "maintained by {maintainers}",
         "provider_get_help": "Get help",
         "category": {
+            "queue_buttons": "Queue buttons",
             "web_player": "Web Player",
             "volume_control": "Volume control",
             "protocol_settings": "Output protocols",
@@ -1089,6 +1090,20 @@
             "options": {
                 "browse": "Open it",
                 "play": "Play it"
+            }
+        },
+        "show_queue_buttons": {
+            "label": "Show queue buttons",
+            "description": "Show play next and add to queue buttons on track rows and search results. The search shortcuts and the play button menu work either way."
+        },
+        "main_play_button": {
+            "label": "Main play button",
+            "description": "What the play button on album, playlist, artist and track pages does.",
+            "options": {
+                "remember": "The last option you picked",
+                "play": "Play now",
+                "next": "Play next",
+                "add": "Add to queue"
             }
         },
         "download_diagnostics": "Download diagnostics",
