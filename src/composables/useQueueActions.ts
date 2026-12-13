@@ -41,6 +41,9 @@ const MAIN_PLAY_BUTTON_LAST = "main_play_button_last";
 const PAGE_SIZE = 500;
 const MAX_UPCOMING = 2000;
 
+// long enough to reach the toast's undo button; the default is about 4 seconds
+const UNDO_TOAST_MS = 8000;
+
 // per queue, the items queued with "play next", so the next pick goes behind them
 const nextUpByQueue = new Map<string, Set<string>>();
 
@@ -127,6 +130,7 @@ export async function queueMedia(
         label: $t("queue_actions.add_again"),
         onClick: () => void queueMedia(media, action, { force: true }),
       },
+      duration: UNDO_TOAST_MS,
     });
     return;
   }
@@ -242,11 +246,16 @@ function showQueuedToast(info: QueuedToast) {
     : undefined;
 
   if (wasIdle && playNow) {
-    toast.success(message, { action: playNow, cancel: undoAction });
+    toast.success(message, {
+      action: playNow,
+      cancel: undoAction,
+      duration: UNDO_TOAST_MS,
+    });
   } else {
     toast.success(message, {
       action: undoAction ?? viewQueue,
       cancel: undoAction ? viewQueue : undefined,
+      duration: UNDO_TOAST_MS,
     });
   }
 }
