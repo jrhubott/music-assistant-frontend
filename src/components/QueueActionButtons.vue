@@ -56,6 +56,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { queueMedia, showQueueButtons } from "@/composables/useQueueActions";
 import { QueueAction } from "@/helpers/queue_actions";
+import { $t } from "@/plugins/i18n";
 import type { MediaItemTypeOrItemMapping } from "@/plugins/api/interfaces";
 import { ListMusic, ListPlus, SkipForward } from "@lucide/vue";
 import { computed } from "vue";

@@ -7,9 +7,9 @@ import {
 } from "@/composables/clickActions";
 import {
   MAIN_PLAY_BUTTON,
-  mainPlayButtonSetting,
+  readMainPlayButtonSetting,
+  readShowQueueButtons,
   SHOW_QUEUE_BUTTONS,
-  showQueueButtons,
 } from "@/composables/useQueueActions";
 import { setUserPreferences } from "@/composables/userPreferences";
 import { DEVICE_SETTING_KEYS } from "@/constants";
@@ -271,7 +271,7 @@ function buildQueueButtonEntries(): ConfigEntry[] {
       options: [],
       multi_value: false,
       category: QUEUE_BUTTONS_CATEGORY,
-      value: showQueueButtons.value,
+      value: readShowQueueButtons(),
     },
     {
       key: MAIN_PLAY_BUTTON,
@@ -284,7 +284,7 @@ function buildQueueButtonEntries(): ConfigEntry[] {
       ),
       multi_value: false,
       category: QUEUE_BUTTONS_CATEGORY,
-      value: mainPlayButtonSetting.value,
+      value: readMainPlayButtonSetting(),
     },
   ];
 }

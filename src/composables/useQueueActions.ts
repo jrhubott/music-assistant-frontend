@@ -44,18 +44,24 @@ const MAX_UPCOMING = 2000;
 // per queue, the items queued with "play next", so the next pick goes behind them
 const nextUpByQueue = new Map<string, Set<string>>();
 
-/** Whether the queue buttons show on rows and search results. Reactive. */
-export const showQueueButtons = computed(
-  () =>
-    authManager.hasScope(Scope.QUEUES_CONTROL) &&
-    store.currentUser?.preferences?.[SHOW_QUEUE_BUTTONS] !== false,
-);
+/** Whether the user has the queue buttons turned on. */
+export function readShowQueueButtons(): boolean {
+  return store.currentUser?.preferences?.[SHOW_QUEUE_BUTTONS] !== false;
+}
 
-/** The main play button's setting: "remember" or a fixed action. Reactive. */
-export const mainPlayButtonSetting = computed(() => {
+/** The main play button's setting: "remember" or a fixed action. */
+export function readMainPlayButtonSetting(): string {
   const value = store.currentUser?.preferences?.[MAIN_PLAY_BUTTON];
   return isQueueAction(value) ? value : MAIN_PLAY_BUTTON_REMEMBER;
-});
+}
+
+/** Whether the queue buttons show on rows and search results. Reactive. */
+export const showQueueButtons = computed(
+  () => authManager.hasScope(Scope.QUEUES_CONTROL) && readShowQueueButtons(),
+);
+
+/** The main play button's setting. Reactive. */
+export const mainPlayButtonSetting = computed(readMainPlayButtonSetting);
 
 /**
  * What the main play button runs, or undefined for the server's own default.

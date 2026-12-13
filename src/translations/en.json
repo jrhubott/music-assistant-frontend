@@ -696,6 +696,7 @@
         "provider_maintained_by": "maintained by {maintainers}",
         "provider_get_help": "Get help",
         "category": {
+            "tap": "Clicking an item",
             "queue_buttons": "Queue buttons",
             "web_player": "Web Player",
             "volume_control": "Volume control",
