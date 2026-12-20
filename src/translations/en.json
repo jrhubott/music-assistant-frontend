@@ -26,6 +26,8 @@
     "artist": "Artist",
     "artist_albums": "Albums",
     "artist_toptracks": "Top tracks",
+    "artist_toptracks_queue_all": "Queue all {count}",
+    "artist_toptracks_queue_all_label": "Play or queue the top track | Play or queue all {count} top tracks",
     "artists": "Artists",
     "browse": "Browse",
     "clear_selection": "Clear selection",

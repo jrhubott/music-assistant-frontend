@@ -15,17 +15,23 @@
             @select="(source) => emit('select-source', source)"
           />
         </DetailSectionTitle>
-        <RouterLink
-          v-if="artistTrackCount"
-          :to="allTracksRoute"
-          class="artist-top-tracks__more"
-        >
-          {{
-            $t(viewTracksKey, artistTrackCount, {
-              named: { count: artistTrackCount },
-            })
-          }}
-        </RouterLink>
+        <div class="flex flex-none items-center gap-2">
+          <ArtistTopTracksQueueButton
+            v-if="queueableTracks.length"
+            :tracks="queueableTracks"
+          />
+          <RouterLink
+            v-if="artistTrackCount"
+            :to="allTracksRoute"
+            class="artist-top-tracks__more"
+          >
+            {{
+              $t(viewTracksKey, artistTrackCount, {
+                named: { count: artistTrackCount },
+              })
+            }}
+          </RouterLink>
+        </div>
       </div>
 
       <div class="artist-top-tracks__grid">
@@ -135,6 +141,7 @@
 </template>
 
 <script setup lang="ts">
+import ArtistTopTracksQueueButton from "@/components/artist/ArtistTopTracksQueueButton.vue";
 import ArtworkSpinner from "@/components/ArtworkSpinner.vue";
 import DetailSectionTitle from "@/components/details/DetailSectionTitle.vue";
 import ExplicitBadge from "@/components/details/ExplicitBadge.vue";
@@ -187,6 +194,9 @@ export interface Props {
   emptyMessage?: string;
   // how many tracks the "view tracks" link leads to
   artistTrackCount?: number;
+  // true when `tracks` are a ranked top-tracks list, false when the row falls
+  // back to every track of the artist, which is too many to queue at once
+  ranked?: boolean;
 }
 const props = defineProps<Props>();
 
@@ -238,6 +248,11 @@ const { isResolving } = useResolvingItems();
 // an external track is looked up when played
 const canPlay = (track: Track) =>
   track.is_playable && (itemIsAvailable(track) || isExternalItem(track));
+
+// every playable top track, in rank order; none on the newest-tracks fallback
+const queueableTracks = computed(() =>
+  props.ranked && props.tracks ? props.tracks.filter(canPlay) : [],
+);
 
 const playLabel = (track: Track) => `${$t("play")} ${track.name}`;
 

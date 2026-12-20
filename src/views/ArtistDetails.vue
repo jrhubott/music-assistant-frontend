@@ -21,6 +21,7 @@
           "
           :artist="itemDetails"
           :tracks="topTracksItems"
+          :ranked="topTracksRanked"
           :source-label="topTracksSourceDisplay?.label"
           :source-domain="topTracksSourceDisplay?.domain"
           :source-options="sourceOptions('top_tracks')"
@@ -290,6 +291,7 @@ const {
   artistTracks,
   artistTracksCount,
   topTracksItems,
+  topTracksRanked,
   albumItems,
   singleItems,
   albumsCount,
