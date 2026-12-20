@@ -5,6 +5,12 @@ import {
   ClickAction,
   userClickAction,
 } from "@/composables/clickActions";
+import {
+  MAIN_PLAY_BUTTON,
+  readMainPlayButtonSetting,
+  readShowQueueButtons,
+  SHOW_QUEUE_BUTTONS,
+} from "@/composables/useQueueActions";
 import { setUserPreferences } from "@/composables/userPreferences";
 import { DEVICE_SETTING_KEYS } from "@/constants";
 import {
@@ -15,6 +21,10 @@ import {
   readDeviceSetting,
   saveDeviceSetting,
 } from "@/helpers/device_settings";
+import {
+  MAIN_PLAY_BUTTON_REMEMBER,
+  QueueAction,
+} from "@/helpers/queue_actions";
 import {
   defaultExpertMode,
   EXPERT_MODE_PREFERENCE,
@@ -53,6 +63,8 @@ const PAGE_ENTRIES: Record<InterfaceSettingsPage, () => ConfigEntry[]> = {
 const RELOAD_EXEMPT_PREFERENCE_KEYS = new Set([
   "volume_slider_mode",
   "volume_haptics",
+  SHOW_QUEUE_BUTTONS,
+  MAIN_PLAY_BUTTON,
   ...CLICK_ACTION_PREFERENCES.map(({ key }) => key),
 ]);
 
@@ -240,8 +252,44 @@ function buildAccountEntries(): ConfigEntry[] {
   ];
 }
 
-// what clicking an item does, chosen per media type
+// the section of the Tap & play page with the play next and add to queue buttons
+const QUEUE_BUTTONS_CATEGORY = "queue_buttons";
+
+// what clicking an item does, chosen per media type, and the queue buttons
 function buildClickActionEntries(): ConfigEntry[] {
+  return [...buildClickEntries(), ...buildQueueButtonEntries()];
+}
+
+function buildQueueButtonEntries(): ConfigEntry[] {
+  return [
+    {
+      key: SHOW_QUEUE_BUTTONS,
+      type: ConfigEntryType.BOOLEAN,
+      label: SHOW_QUEUE_BUTTONS,
+      default_value: true,
+      required: false,
+      options: [],
+      multi_value: false,
+      category: QUEUE_BUTTONS_CATEGORY,
+      value: readShowQueueButtons(),
+    },
+    {
+      key: MAIN_PLAY_BUTTON,
+      type: ConfigEntryType.STRING,
+      label: MAIN_PLAY_BUTTON,
+      default_value: MAIN_PLAY_BUTTON_REMEMBER,
+      required: false,
+      options: [MAIN_PLAY_BUTTON_REMEMBER, ...Object.values(QueueAction)].map(
+        (value) => ({ title: value, value }),
+      ),
+      multi_value: false,
+      category: QUEUE_BUTTONS_CATEGORY,
+      value: readMainPlayButtonSetting(),
+    },
+  ];
+}
+
+function buildClickEntries(): ConfigEntry[] {
   return CLICK_ACTION_PREFERENCES.map((preference) => ({
     key: preference.key,
     type: ConfigEntryType.STRING,

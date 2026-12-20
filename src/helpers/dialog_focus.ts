@@ -34,3 +34,13 @@ export function focusCommandInputOnOpen(event: Event) {
   event.preventDefault();
   input.focus();
 }
+
+/**
+ * Handler for a reka-ui `@interact-outside` event that keeps a dialog open when
+ * the click lands on a toast, so a toast's buttons (such as undo) can be used
+ * while the dialog stays up.
+ */
+export function keepOpenOnToastClick(event: Event) {
+  if (!(event.target instanceof Element)) return;
+  if (event.target.closest("[data-sonner-toaster]")) event.preventDefault();
+}

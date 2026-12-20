@@ -482,6 +482,8 @@
         :area="sectionEl"
         :count="selectedItems.length"
         :all-selected="allSelected"
+        :queueable="selectedPlayable.length > 0"
+        @queue="queueSelection"
         @clear="clearSelection"
         @select-all="selectAll"
         @actions="
@@ -528,6 +530,8 @@ import {
 } from "@/components/track-table/trackTableColumns";
 import LibrarySortControls from "@/components/LibrarySortControls.vue";
 import ListingSelectionBar from "@/components/ListingSelectionBar.vue";
+import { queueMedia } from "@/composables/useQueueActions";
+import { QueueAction } from "@/helpers/queue_actions";
 import ListingToolbarControls from "@/components/listing-toolbar/ListingToolbarControls.vue";
 import { Button } from "@/components/ui/button";
 import {
@@ -944,6 +948,17 @@ const searchLabel = computed(() => {
 });
 const selectedItems = ref<MediaItemTypeOrItemMapping[]>([]);
 const showCheckboxes = ref(false);
+
+// item mappings may leave is_playable out, so only an explicit false is left out
+const selectedPlayable = computed(() =>
+  selectedItems.value.filter((item) => item.is_playable !== false),
+);
+
+/** Play the selected items next, or add them to the queue. */
+const queueSelection = function (action: QueueAction.NEXT | QueueAction.ADD) {
+  void queueMedia(selectedPlayable.value, action);
+  clearSelection();
+};
 const expanded = ref(true);
 const genreOptions = ref<{ label: string; value: number }[]>([]);
 

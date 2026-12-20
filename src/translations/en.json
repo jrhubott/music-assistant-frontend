@@ -698,6 +698,8 @@
         "provider_maintained_by": "maintained by {maintainers}",
         "provider_get_help": "Get help",
         "category": {
+            "tap": "Clicking an item",
+            "queue_buttons": "Queue buttons",
             "web_player": "Web Player",
             "volume_control": "Volume control",
             "protocol_settings": "Output protocols",
@@ -1095,6 +1097,20 @@
             "options": {
                 "browse": "Open it",
                 "play": "Play it"
+            }
+        },
+        "show_queue_buttons": {
+            "label": "Show queue buttons",
+            "description": "Show play next and add to queue buttons on track rows and search results. The search shortcuts and the play button menu work either way."
+        },
+        "main_play_button": {
+            "label": "Main play button",
+            "description": "What the play button on album, playlist, artist and track pages does.",
+            "options": {
+                "remember": "The last option you picked",
+                "play": "Play now",
+                "next": "Play next",
+                "add": "Add to queue"
             }
         },
         "download_diagnostics": "Download diagnostics",
@@ -2165,6 +2181,32 @@
     "select_sound_mode": "Select sound mode",
     "refresh": "Refresh",
     "enqueue": "Enqueue options",
+    "queue_actions": {
+        "play_next": "Play next",
+        "add_to_queue": "Add to queue",
+        "play_now": "Play now",
+        "queue_options": "Queue options",
+        "next_one": "“{0}” plays next on {1}",
+        "next_many": "{0} tracks play next on {1}",
+        "next_some": "Queued to play next on {0}",
+        "added_one": "Added “{0}” to the queue on {1}",
+        "added_many": "Added {0} tracks to the queue on {1}",
+        "added_some": "Added to the queue on {0}",
+        "already_queued": "“{0}” is already in the queue on {1}",
+        "add_again": "Add again",
+        "undo": "Undo",
+        "undone": "Removed from the queue",
+        "undone_partly": "Some tracks had already started and stayed in the queue",
+        "view_queue": "View queue",
+        "failed": "Couldn't add that to the queue",
+        "reorder_failed": "Queued, but couldn't keep your play next order",
+        "no_player": "Select a player first",
+        "next_on_player": "Play next on {player}",
+        "add_on_player": "Add to queue on {player}",
+        "next_on_this_device": "Play next on this device",
+        "add_on_this_device": "Add to queue on this device",
+        "more_play_options": "More play options"
+    },
     "queue_option": {
         "play": "Play now (keep queue)",
         "next": "Play next (keep queue)",
