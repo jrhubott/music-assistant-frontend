@@ -351,6 +351,7 @@ export enum ContentType {
   WMA = "wma", // Windows Media Audio
   WMAV2 = "wmav2", // Windows Media Audio v2
   WMAPRO = "wmapro", // Windows Media Audio Professional
+  WMALOSSLESS = "wmalossless", // Windows Media Audio Lossless
   WAVPACK = "wavpack", // WavPack lossless
   TAK = "tak", // Tom's Lossless Audio Kompressor
   APE = "ape", // Monkey's Audio
@@ -558,6 +559,8 @@ export enum EventType {
   DSP_PRESETS_UPDATED = "dsp_presets_updated",
   DSP_IRS_UPDATED = "dsp_irs_updated",
   AUTH_SESSION = "auth_session",
+  // the profile, preferences or player access of a user changed; object_id is the user id
+  USER_UPDATED = "user_updated",
   PROVIDER_EVENT = "provider_event",
   DASHBOARD_SESSIONS_UPDATED = "dashboard_sessions_updated",
   DASHBOARD_SHOW = "dashboard_show",
@@ -2076,6 +2079,9 @@ export interface CommunityProvider {
   // ISO dates: when it entered the catalog, and when latest_version was released
   added: string | null;
   released: string | null;
+  // the GitHub release page of latest_version, and its release notes as markdown while an update to it is on offer
+  release_url?: string | null;
+  release_notes?: string | null;
   // what the catalog says about a provider it blocked or withdrew, and where it explains it
   reason: string | null;
   reason_url: string | null;

@@ -357,6 +357,63 @@ describe("getPlayerSettingsMenuItems actions", () => {
     expect(toastMock.error).not.toHaveBeenCalled();
   });
 
+  it("hides a player that is shown", async () => {
+    menuItem(
+      getPlayerSettingsMenuItems(playerConfig()),
+      "settings.hide_in_ui",
+    ).action?.();
+    await flushPromises();
+
+    expect(apiMock.savePlayerConfig).toHaveBeenCalledWith("kitchen", {
+      hide_in_ui: true,
+    });
+    expect(toastMock.success).toHaveBeenCalledWith("settings.player_saved");
+  });
+
+  it("shows a player that is hidden", async () => {
+    registerPlayer({ hide_in_ui: true });
+    const menuItems = getPlayerSettingsMenuItems(playerConfig());
+
+    expect(visibleLabels(menuItems)).not.toContain("settings.hide_in_ui");
+    menuItem(menuItems, "settings.show_in_ui").action?.();
+    await flushPromises();
+
+    expect(apiMock.savePlayerConfig).toHaveBeenCalledWith("kitchen", {
+      hide_in_ui: false,
+    });
+  });
+
+  it("reports nothing saved when hiding a player fails", async () => {
+    apiMock.savePlayerConfig.mockRejectedValueOnce(new Error("failed"));
+
+    menuItem(
+      getPlayerSettingsMenuItems(playerConfig()),
+      "settings.hide_in_ui",
+    ).action?.();
+    await flushPromises();
+
+    expect(toastMock.success).not.toHaveBeenCalled();
+  });
+
+  it("does not offer to show an audio input, which is always hidden", () => {
+    registerPlayer({ type: PlayerType.SOURCE, hide_in_ui: true });
+
+    const labels = visibleLabels(getPlayerSettingsMenuItems(playerConfig()));
+
+    expect(labels).not.toContain("settings.show_in_ui");
+    expect(labels).not.toContain("settings.hide_in_ui");
+  });
+
+  it("does not offer to hide a disabled player, which shows nowhere", () => {
+    apiMock.players = {};
+
+    const labels = visibleLabels(
+      getPlayerSettingsMenuItems(playerConfig({ enabled: false })),
+    );
+
+    expect(labels).not.toContain("settings.hide_in_ui");
+  });
+
   it("offers deletion whatever the provider advertises", () => {
     apiMock.getProvider.mockReturnValue(
       providerInstance({ supported_features: [] }),
@@ -386,6 +443,24 @@ describe("getPlayerSettingsMenuItems actions", () => {
       expect(setPreference).toHaveBeenCalledWith("activePlayerId", null);
     },
   );
+
+  it("does not hand the player bar to a member of a group", async () => {
+    registerPlayer();
+    apiMock.players = {
+      ...apiMock.players,
+      attic: player({ player_id: "attic", active_group: "downstairs" }),
+      office: player({ player_id: "office" }),
+    };
+    storeMock.activePlayerId = "kitchen";
+
+    menuItem(
+      getPlayerSettingsMenuItems(playerConfig()),
+      "settings.disable",
+    ).action?.();
+    await confirmation().onConfirm();
+
+    expect(storeMock.activePlayerId).toBe("office");
+  });
 
   it("forgets the remembered player when it leaves", async () => {
     storeMock.activePlayerId = "kitchen";
