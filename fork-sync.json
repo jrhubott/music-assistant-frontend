@@ -13,7 +13,8 @@
         "feature/queue-actions",
         "feature/rating-buttons",
         "feature/current-item-favorite-lookup",
-        "feature/artist-top-tracks-queue"
+        "feature/artist-top-tracks-queue",
+        "feature/party-guest-wifi"
       ],
       "rebase_features": [],
       "test_command": "pnpm install --frozen-lockfile --silent && pnpm test:run && pnpm exec vue-tsc --noEmit"
