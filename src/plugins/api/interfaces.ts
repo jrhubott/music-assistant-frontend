@@ -2560,6 +2560,12 @@ export interface PartyConfig {
   host_controls_enabled?: boolean;
 }
 
+export interface PartyWifi {
+  name: string;
+  // Text of the QR code that joins a phone to the network; holds the password
+  qr_data: string;
+}
+
 export interface PartyLeaderboardEntry {
   name: string;
   requests: number;

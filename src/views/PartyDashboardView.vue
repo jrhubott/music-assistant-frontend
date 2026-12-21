@@ -148,7 +148,11 @@
           class="karaoke-qr"
           :style="swapped ? { left: 'auto', right: '2vw' } : undefined"
         >
-          <PartyQR :qr-dark="qrDarkColor" @available="qrAvailable = $event" />
+          <PartyQR
+            :qr-dark="qrDarkColor"
+            alternate
+            @available="qrAvailable = $event"
+          />
         </div>
 
         <div
