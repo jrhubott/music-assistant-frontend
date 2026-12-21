@@ -70,6 +70,23 @@ vi.mock("vue-sonner", () => ({
 const JOIN_LINK = "https://example.com/party?join=abc";
 const OTHER_JOIN_LINK = "https://example.com/party?join=xyz";
 
+const WIFI = {
+  name: "Guests",
+  qr_data: "WIFI:T:WPA;S:Guests;P:example-pass;;",
+};
+
+/** Answer the commands the component sends; an Error rejects party/wifi. */
+function mockCommands(
+  url: string = JOIN_LINK,
+  wifi: typeof WIFI | Error | null = null,
+) {
+  mocks.sendCommand.mockReset().mockImplementation(async (command: string) => {
+    if (command === "party/url") return url;
+    if (wifi instanceof Error) throw wifi;
+    return wifi;
+  });
+}
+
 const mountPartyQr = () =>
   mount(PartyQR, { global: { mocks: { $t: (key: string) => key } } });
 const originalShare = Object.getOwnPropertyDescriptor(navigator, "share");
@@ -99,7 +116,7 @@ describe("PartyQR", () => {
     mocks.canShare.mockReset().mockReturnValue(true);
     mocks.copyToClipboard.mockReset().mockResolvedValue(true);
     mocks.createInvitationFile.mockReset().mockResolvedValue(invitationFile);
-    mocks.sendCommand.mockReset().mockResolvedValue(JOIN_LINK);
+    mockCommands();
     mocks.share.mockReset().mockResolvedValue(undefined);
     mocks.subscribe.mockReset().mockReturnValue(vi.fn());
     mocks.toastError.mockReset();
@@ -283,13 +300,73 @@ describe("PartyQR", () => {
     const wrapper = mountPartyQr();
     await flushPromises();
     const symbol = wrapper.get(".qr-code path").attributes("d");
-    mocks.sendCommand.mockClear().mockResolvedValue(OTHER_JOIN_LINK);
+    mockCommands(OTHER_JOIN_LINK);
 
     await providersUpdated();
 
     expect(mocks.sendCommand).toHaveBeenCalledWith("party/url");
     expect(wrapper.get(".qr-code path").attributes("d")).not.toBe(symbol);
     expect(wrapper.emitted("available")?.at(-1)).toEqual([true]);
+    wrapper.unmount();
+  });
+
+  it("shows the guest Wi-Fi code next to the join code", async () => {
+    mockCommands(JOIN_LINK, WIFI);
+    const wrapper = mountPartyQr();
+    await flushPromises();
+
+    expect(wrapper.findAll(".qr-code")).toHaveLength(2);
+    expect(wrapper.get('[data-testid="party-wifi-qr"]').text()).toContain(
+      "Guests",
+    );
+    wrapper.unmount();
+  });
+
+  it("shows the two codes in turn where there is no room for both", async () => {
+    vi.useFakeTimers();
+    mockCommands(JOIN_LINK, WIFI);
+    const wrapper = mount(PartyQR, {
+      props: { alternate: true },
+      global: { mocks: { $t: (key: string) => key } },
+    });
+    await flushPromises();
+    const shown = () => ({
+      wifi: wrapper.find('[data-testid="party-wifi-qr"]').exists(),
+      join: !wrapper
+        .get(".qr-display")
+        .attributes("style")
+        ?.includes("display: none"),
+    });
+
+    expect(shown()).toEqual({ wifi: false, join: true });
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(shown()).toEqual({ wifi: true, join: false });
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(shown()).toEqual({ wifi: false, join: true });
+    wrapper.unmount();
+    vi.useRealTimers();
+  });
+
+  it("shows only the join code when no Wi-Fi is set", async () => {
+    const wrapper = mountPartyQr();
+    await flushPromises();
+
+    expect(wrapper.findAll(".qr-code")).toHaveLength(1);
+    expect(wrapper.find('[data-testid="party-wifi-qr"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("keeps the join code when the Wi-Fi details are refused", async () => {
+    mockCommands(JOIN_LINK, new Error("Guests cannot read the Wi-Fi details"));
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const wrapper = mountPartyQr();
+    await flushPromises();
+
+    expect(wrapper.findAll(".qr-code")).toHaveLength(1);
+    expect(wrapper.emitted("available")?.at(-1)).toEqual([true]);
+    consoleError.mockRestore();
     wrapper.unmount();
   });
 

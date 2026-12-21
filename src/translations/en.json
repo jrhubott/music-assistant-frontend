@@ -2302,6 +2302,7 @@
             "copy_link": "Copy link",
             "more_share_options": "More sharing options",
             "qr_default_text": "Scan the QR code to join the party!",
+            "wifi_qr_text": "Scan to connect to the Wi-Fi",
             "share_description": "Use this link or scan the QR code to join the party.",
             "share_failed": "Couldn't share the invitation",
             "share_invitation": "Share invitation",
