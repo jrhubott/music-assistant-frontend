@@ -67,7 +67,7 @@
         <Check v-if="playedState === 'fully_played'" :size="16" />
         <ClockFading v-else :size="16" />
       </span>
-      <slot name="art-overlay"></slot>
+      <slot name="art-overlay" />
       <ArtworkSpinner v-if="resolving" spinner-class="size-8" />
       <div
         v-if="showCheckboxes"
@@ -104,7 +104,7 @@
       </span>
     </div>
 
-    <slot name="actions"></slot>
+    <slot name="actions" />
   </div>
 </template>
 
@@ -114,6 +114,7 @@ import {
   itemArtwork,
   placeholderArtwork,
   placeholderBackground,
+  usesGenreIconTreatment,
 } from "@/components/discover/editorialArtwork";
 import NowPlayingBadge from "@/components/NowPlayingBadge.vue";
 import ProviderIcon from "@/components/ProviderIcon.vue";
@@ -206,7 +207,9 @@ const art = computed(() =>
   artFailed.value ? placeholderArtwork(props.item) : resolvedArt.value,
 );
 
-const isGenre = computed(() => props.item.media_type === MediaType.GENRE);
+// genres get the white-icon-over-banner treatment, unless the user uploaded
+// a custom image, which is real cover art and renders as-is
+const isGenre = computed(() => usesGenreIconTreatment(props.item));
 
 // an item known only by an external id: muted rather than shown as
 // unavailable, since it can be opened and added to the library

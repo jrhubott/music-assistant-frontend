@@ -1,5 +1,8 @@
 <template>
-  <div class="party-view" :style="gradientBackgroundStyle">
+  <div
+    :class="['party-view', { 'party-view--tips': showTipBar }]"
+    :style="gradientBackgroundStyle"
+  >
     <!-- MilkDrop visualizer takes over the backdrop when enabled -->
     <VisualizerCanvas
       v-if="visualizerActive"
@@ -69,7 +72,9 @@
               @click="openGuestAccessDialog"
             >
               <WifiIcon :size="11" />
-              {{ $t("providers.party.guest_access_enabled") }}
+              <span class="max-md:sr-only">
+                {{ $t("providers.party.guest_access_enabled") }}
+              </span>
             </Badge>
             <Badge
               v-else
@@ -78,7 +83,9 @@
               @click="openGuestAccessDialog"
             >
               <WifiOff :size="11" />
-              {{ $t("providers.party.guest_access_disabled") }}
+              <span class="max-md:sr-only">
+                {{ $t("providers.party.guest_access_disabled") }}
+              </span>
             </Badge>
           </template>
 
@@ -99,7 +106,7 @@
 
           <!-- Fullscreen: minimize button -->
           <Button
-            v-if="isFullscreen && !hideBackButton"
+            v-if="showMinimizeButton"
             variant="ghost-icon"
             size="icon-sm"
             :aria-label="$t('tooltip.exit_fullscreen')"
@@ -122,6 +129,7 @@
             </Button>
             <ShowDashboardButton dashboard="party" />
             <Button
+              v-if="!antiBurnIn"
               variant="ghost-icon"
               size="icon-sm"
               :aria-label="$t('tooltip.enter_fullscreen')"
@@ -141,12 +149,6 @@
           :style="swapped ? { left: 'auto', right: '2vw' } : undefined"
         >
           <PartyQR :qr-dark="qrDarkColor" @available="qrAvailable = $event" />
-          <PartyTipCaption
-            :guest-access="qrAvailable"
-            :queue-empty="queueEmpty"
-            :light-text="useLightChrome"
-            compact
-          />
         </div>
 
         <div
@@ -210,7 +212,11 @@
       </template>
 
       <!-- Normal Mode -->
-      <template v-else>
+      <!-- on a phone it fills the space between the top bar and "Powered by" and scrolls -->
+      <div
+        v-else
+        class="contents [@media(max-width:768px)]:absolute [@media(max-width:768px)]:top-12 [@media(max-width:768px)]:right-2 [@media(max-width:768px)]:bottom-[calc(var(--party-player-bottom,0px)+2rem)] [@media(max-width:768px)]:left-2 [@media(max-width:768px)]:flex [@media(max-width:768px)]:flex-col [@media(max-width:768px)]:gap-1 [@media(max-width:768px)]:overflow-y-auto"
+      >
         <!-- QR Code and Lyrics -->
         <div
           v-show="(qrAvailable && !queueEmpty) || displayLyrics"
@@ -227,17 +233,7 @@
             class="qr-wrapper"
             :style="swapped && displayLyrics ? { order: 1 } : undefined"
           >
-            <div class="qr-wrapper__code">
-              <PartyQR
-                :qr-dark="qrDarkColor"
-                @available="qrAvailable = $event"
-              />
-            </div>
-            <PartyTipCaption
-              :guest-access="qrAvailable"
-              :queue-empty="queueEmpty"
-              :light-text="useLightChrome"
-            />
+            <PartyQR :qr-dark="qrDarkColor" @available="qrAvailable = $event" />
           </div>
           <div
             v-if="displayLyrics"
@@ -262,10 +258,7 @@
         </div>
 
         <!-- Track Stack or Empty State -->
-        <div
-          class="track-stack"
-          :style="swapped && !displayLyrics ? { order: -1 } : undefined"
-        >
+        <div class="track-stack" :style="swapped ? { order: -1 } : undefined">
           <!-- Empty State: with guest access, invite guests to pick the first song -->
           <div v-if="queueEmpty && qrAvailable" class="empty-state">
             <h2 class="empty-title">
@@ -310,8 +303,13 @@
             />
           </TransitionGroup>
         </div>
-      </template>
+      </div>
     </div>
+    <PartyTipCaption
+      v-if="showTipBar"
+      :tips="tips"
+      :light-text="useLightChrome"
+    />
     <!-- Reactions, request animations and the leaderboard -->
     <PartyScreenExtras
       v-if="!accessError"
@@ -319,6 +317,7 @@
       :light-text="useLightChrome"
       :request-badge-color="requestBadgeColor"
       :boost-badge-color="boostBadgeColor"
+      :swapped="swapped"
       @leaderboard-space="leaderboardSpace = $event"
     />
 
@@ -341,7 +340,7 @@
             }}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter class="flex-row justify-end">
+        <AlertDialogFooter>
           <AlertDialogCancel>{{ $t("cancel") }}</AlertDialogCancel>
           <Button :disabled="guestAccessSaving" @click="toggleGuestAccess">
             {{
@@ -378,6 +377,7 @@ import { Button } from "@/components/ui/button";
 import { useLyricsElapsedTime } from "@/composables/lyrics/useLyricsElapsedTime";
 import { usePartyConfig } from "@/composables/usePartyConfig";
 import { useVisualizer } from "@/composables/visualizer/useVisualizer";
+import { partyTips } from "@/helpers/party_tips";
 import {
   ImageColorPalette,
   getMediaItemImage,
@@ -483,6 +483,9 @@ const toggleGuestAccess = async () => {
 const requestBadgeColor = ref("");
 const boostBadgeColor = ref("");
 const isFullscreen = computed(() => store.frameless);
+const showMinimizeButton = computed(
+  () => isFullscreen.value && !hideBackButton.value && !antiBurnIn.value,
+);
 const colorMode = useColorMode();
 const isDark = computed(() => colorMode.value === "dark");
 const darkBackground = computed(
@@ -672,6 +675,10 @@ const visibleItems = computed(() => {
 const queueEmpty = computed(
   () => !store.curQueueItem && !visibleItems.value.length,
 );
+const tips = computed(() =>
+  partyTips(partyConfig.value, qrAvailable.value, queueEmpty.value),
+);
+const showTipBar = computed(() => !accessError.value && tips.value.length > 0);
 
 // Helper to compute position for each item
 const getPosition = (item: QueueItem) => {
@@ -1040,6 +1047,21 @@ watch(
   transition: background-image 0.8s ease-in-out;
 }
 
+.party-view--tips {
+  --party-tip-bar: clamp(2.25rem, 5vh, 4.5rem);
+  --party-bottom-reserve: calc(
+    var(--party-player-bottom, 0px) + var(--party-tip-bar) + 1vh
+  );
+}
+
+.party-view--tips .party-content {
+  padding-bottom: var(--party-bottom-reserve);
+}
+
+.party-view--tips .karaoke-track-stack {
+  padding-bottom: 0;
+}
+
 .party-content--album-art,
 .party-content--album-art *,
 .party-content--light-text,
@@ -1066,9 +1088,14 @@ watch(
   justify-content: center;
   align-self: center;
   height: 60vh;
-  /* keep the QR and its tip clear of the leaderboard in the corner below */
-  max-height: calc(100% - var(--party-leaderboard-space, 0px));
-  margin-bottom: var(--party-leaderboard-space, 0px);
+  /* keep the QR clear of the leaderboard in the corner below; the content
+     padding already covers the part of that space taken by the tip bar */
+  --party-qr-clearance: max(
+    0px,
+    var(--party-leaderboard-space, 0px) - var(--party-bottom-reserve, 0px)
+  );
+  max-height: calc(100% - var(--party-qr-clearance));
+  margin-bottom: var(--party-qr-clearance);
 }
 
 .qr-wrapper {
@@ -1079,13 +1106,6 @@ watch(
   align-items: center;
   justify-content: center;
   gap: 1.5vh;
-}
-
-/* the QR sizes itself to this box, so it shrinks to leave the tip room */
-.qr-wrapper__code {
-  flex: 1 1 auto;
-  min-height: 0;
-  width: 100%;
 }
 
 .qr-section--with-lyrics {
@@ -1431,7 +1451,7 @@ watch(
   }
 
   .qr-section {
-    flex: 1 1 0;
+    flex: 1 0 auto;
     max-height: none;
   }
 
@@ -1451,11 +1471,17 @@ watch(
   }
 
   .track-stack {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
+  }
+
+  .empty-state {
+    padding: 1rem;
   }
 
   .empty-icon {
     font-size: 60px !important;
+    width: 60px;
+    height: 60px;
   }
 
   .empty-title {
@@ -1475,9 +1501,9 @@ watch(
   display: flex;
   flex-direction: column;
   padding-bottom: 0 !important;
-  /* total bottom offset for overlays (here, the leaderboard): the bars pinned to
-     the bottom of the screen + tailwind spacing-1 gap */
-  --party-player-bottom: calc(var(--bottom-bars-height) + 4px);
+  /* bottom offset for overlays (here, the leaderboard): the page already ends
+     at the player bar, so only the tailwind spacing-1 gap is left */
+  --party-player-bottom: 4px;
   /* the player bar runs the full width here, so there is no edge to line up
      with and the overlay keeps its own gap from the side */
   --party-player-right: 4px;

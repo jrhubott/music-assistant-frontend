@@ -36,6 +36,13 @@ const SETUP_REASON_LABELS: Record<string, string> = {
   provider_not_installed: "settings.player_not_available",
 };
 
+// the layouts of a multi-channel player that go by a name rather than by their numbers
+const CHANNEL_LAYOUT_LABELS: Partial<Record<ChannelLayout, string>> = {
+  [ChannelLayout.STEREO]: "channel_layout.stereo",
+  [ChannelLayout.LAYOUT_1_1]: "channel_layout.speaker_with_subwoofer",
+  [ChannelLayout.LAYOUT_2_1]: "channel_layout.stereo_with_subwoofer",
+};
+
 /**
  * Return the player that goes by the given id: the player with that id, or else
  * the player that was known under it before, such as one another player was
@@ -103,16 +110,23 @@ export const getPlayerIcon = function (
  */
 export const getPlayerName = function (player: Player, truncate = 26) {
   if (!player) return "";
-  const availableChildPlayers = player.group_members.filter(
-    (x) => api.players[x]?.available && x != player.player_id,
-  );
+  const syncedCount = getSyncedPlayerCount(player);
   const name = getPlayerDisplayName(player);
-  if (player.type != PlayerType.GROUP && availableChildPlayers.length) {
-    return `${truncateString(name, truncate - 3)} +${
-      availableChildPlayers.length
-    }`;
+  if (syncedCount) {
+    return `${truncateString(name, truncate - 3)} +${syncedCount}`;
   }
   return truncateString(name, truncate);
+};
+
+/**
+ * Return the number of other available players synced to the player, or 0
+ * for a group player.
+ */
+export const getSyncedPlayerCount = function (player: Player) {
+  if (player.type == PlayerType.GROUP) return 0;
+  return player.group_members.filter(
+    (x) => api.players[x]?.available && x != player.player_id,
+  ).length;
 };
 
 /**
@@ -329,15 +343,32 @@ export const isSpeakerPlayer = function (player?: Player): boolean {
 };
 
 /**
+ * Whether the player can play audio: a speaker, a set of speakers or a group of players.
+ */
+export const canPlayAudio = function (player?: Player): boolean {
+  return isSpeakerPlayer(player) || player?.type === PlayerType.GROUP;
+};
+
+// the space after the dot does not break, so a wrapped line never ends on the dot
+export const LABEL_SEPARATOR = " \u00b7\u00a0";
+
+/**
  * The type of a player as text, with the layout of its speakers when it has one.
  */
 export const getPlayerTypeLabel = function (player: Player): string {
   const typeLabel = $t(`player_type.${player.type}`);
   const layout = player.channel_layout;
   if (!layout || layout === ChannelLayout.UNKNOWN) return typeLabel;
-  const layoutLabel =
-    layout === ChannelLayout.STEREO ? $t("channel_layout.stereo") : layout;
-  return `${typeLabel} · ${layoutLabel}`;
+  return `${typeLabel}${LABEL_SEPARATOR}${getChannelLayoutLabel(layout)}`;
+};
+
+/**
+ * The layout of the speakers of a multi-channel player as text, such as "Stereo pair" or
+ * "5.1".
+ */
+export const getChannelLayoutLabel = function (layout: ChannelLayout): string {
+  const label = CHANNEL_LAYOUT_LABELS[layout];
+  return label ? $t(label) : layout;
 };
 
 export const canEditPlayerGroup = function (player: Player): boolean {

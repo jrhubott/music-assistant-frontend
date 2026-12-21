@@ -30,6 +30,7 @@ import {
   type Artist,
   type AuthToken,
   type BackgroundTask,
+  type ChannelLayout,
   type CommandMessage,
   type ErrorResultMessage,
   type EventMessage,
@@ -46,6 +47,7 @@ import {
   type Player,
   type PlayerOptionValueType,
   type PlayerQueue,
+  type PlayerSource,
   type Playlist,
   type PlaylistAccess,
   type ProviderInstance,
@@ -55,6 +57,7 @@ import {
   type SetupFlowStep,
   type SuccessResultMessage,
   type TaskSchedule,
+  type TroubleshootArea,
   type LetterIndexEntry,
   type Track,
   type SortOptionInfo,
@@ -1716,10 +1719,12 @@ export class MusicAssistantApi {
       hide_empty?: boolean | null;
       media_type?: MediaType;
       content_type?: MediaType | "music";
+      summary?: boolean;
       random_seed?: number;
     } = {},
+    options?: CommandOptions,
   ): Promise<Genre[]> {
-    return this.sendCommand("music/genres/library_items", opts);
+    return this.sendCommand("music/genres/library_items", opts, options);
   }
 
   public getGenre(
@@ -1795,6 +1800,20 @@ export class MusicAssistantApi {
       genre_id,
       alias,
     });
+  }
+
+  public setGenreImage(item_id: string | number, data: string): Promise<Genre> {
+    return this.sendCommand(
+      "music/genres/set_image",
+      { item_id, data },
+      // the server explains why an upload is rejected (size, format);
+      // that message is surfaced inline in the dialog instead of a toast
+      { suppressGlobalError: true },
+    );
+  }
+
+  public removeGenreImage(item_id: string | number): Promise<Genre> {
+    return this.sendCommand("music/genres/remove_image", { item_id });
   }
 
   public getGenresForMediaItem(
@@ -2241,6 +2260,23 @@ export class MusicAssistantApi {
     users?: StatisticsUsers,
   ): Promise<StatisticsDistributionItem[]> {
     return this.statisticsApi.getDecadeDistribution(period, limit, users);
+  }
+
+  /**
+   * The live sources the user can start, each with the player it belongs to.
+   *
+   * @param playerId - The player to start them on, which adds the inputs it can
+   *   switch to; omit for the live sources of all players.
+   */
+  public getLiveSources(
+    playerId?: string,
+    options?: CommandOptions,
+  ): Promise<PlayerSource[]> {
+    return this.sendCommand(
+      "music/live_sources",
+      { player_id: playerId },
+      options,
+    );
   }
 
   public async getSoundEffects(): Promise<SoundEffect[]> {
@@ -2886,12 +2922,12 @@ export class MusicAssistantApi {
     dynamic = false,
   ): Promise<Player> {
     // Create a new Sync playergroup
-    return this.sendCommand("players/create_group_player", {
-      provider,
-      name,
-      members,
-      dynamic,
-    });
+    // The dialog shows a refused group itself, so opt out of the global error toast.
+    return this.sendCommand(
+      "players/create_group_player",
+      { provider, name, members, dynamic },
+      { suppressGlobalError: true },
+    );
   }
 
   /**
@@ -2915,6 +2951,42 @@ export class MusicAssistantApi {
   }
 
   /**
+   * Add a speaker to a multi-channel player, on a channel of its own. The output of the
+   * speaker on the provider of that player moves into it.
+   *
+   * @param playerId The player id of the multi-channel player.
+   * @param speaker The player id of the speaker.
+   * @param channel The channel the speaker plays.
+   */
+  public addMultiChannelSpeaker(
+    playerId: string,
+    speaker: string,
+    channel: SpeakerChannel,
+  ): Promise<void> {
+    return this.sendCommand("players/add_multi_channel_speaker", {
+      player_id: playerId,
+      speaker,
+      channel,
+    });
+  }
+
+  /**
+   * Remove a speaker from a multi-channel player, which comes back as a player of its own.
+   *
+   * @param playerId The player id of the multi-channel player.
+   * @param number The number of the speaker, as its config entries name it (speaker_<number>_*).
+   */
+  public removeMultiChannelSpeaker(
+    playerId: string,
+    number: number,
+  ): Promise<void> {
+    return this.sendCommand("players/remove_multi_channel_speaker", {
+      player_id: playerId,
+      number,
+    });
+  }
+
+  /**
    * Return the ids of the players whose output on a provider can be a speaker of a new
    * multi-channel player.
    *
@@ -2927,6 +2999,24 @@ export class MusicAssistantApi {
   ): Promise<string[]> {
     return this.sendCommand(
       "players/multi_channel_candidates",
+      { provider },
+      options,
+    );
+  }
+
+  /**
+   * Return the layouts a provider combines speakers into, each with its channels in order,
+   * by the value of the layout (such as "2.1").
+   *
+   * @param provider The instance id of the provider that combines the speakers.
+   * @param options Options for the command, such as keeping a failure quiet.
+   */
+  public getMultiChannelLayouts(
+    provider: string,
+    options?: CommandOptions,
+  ): Promise<Partial<Record<ChannelLayout, SpeakerChannel[]>>> {
+    return this.sendCommand(
+      "players/multi_channel_layouts",
       { provider },
       options,
     );
@@ -3093,6 +3183,7 @@ export class MusicAssistantApi {
         owner: access.owner,
         sharing: access.sharing,
         shared_users: access.shared_users,
+        shared_playback: access.shared_playback,
       },
       { suppressGlobalError: true },
     );
@@ -3267,6 +3358,20 @@ export class MusicAssistantApi {
   public setupPlayer(player_id: string): Promise<SetupFlowStep> {
     // Start the setup flow for a player (e.g. pairing).
     return this.sendCommand("config/players/setup", { player_id });
+  }
+
+  public troubleshoot(
+    start: {
+      player_id?: string;
+      instance_id?: string;
+      area?: TroubleshootArea;
+    } = {},
+  ): Promise<SetupFlowStep> {
+    // Start the troubleshooter at a player, a provider instance or an area (at most one);
+    // without any it first asks what the problem is about. It saves what helps, explains
+    // how things stand, hands over with TROUBLESHOOT_RECONFIGURE_STEP_ID or
+    // TROUBLESHOOT_SENDSPIN_SYNC_STEP_ID, or ends on REPORT_ISSUE_STEP_ID when nothing helps.
+    return this.sendCommand("config/troubleshoot", start);
   }
 
   public submitSetupFlow(
