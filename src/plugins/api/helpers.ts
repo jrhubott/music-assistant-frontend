@@ -223,6 +223,48 @@ export const getListItemProviderIconDomain = function (
 };
 
 /**
+ * Tooltip of a provider icon: the service, with the accounts that have the item
+ * in their library, e.g. "Apple Music (Anna, Ben)".
+ *
+ * An item no account has in its library gets the service alone: every account
+ * of a streaming service is mapped to it, so naming them says nothing.
+ *
+ * @param domain - Domain of the provider the icon stands for.
+ * @param mappings - The provider mappings of the item.
+ */
+export function providerAccountsTitle(
+  domain: string,
+  mappings: ProviderMapping[],
+): string {
+  const service = api.getProviderManifest(domain)?.name ?? domain;
+  const accounts = new Set<string>();
+  for (const mapping of mappings) {
+    if (mapping.provider_domain !== domain || !mapping.in_library) continue;
+    // not loaded when the source is not shared with this user
+    const name = api.providers[mapping.provider_instance]?.name;
+    if (name && name !== service) accounts.add(name);
+  }
+  if (!accounts.size) return service;
+  const names = [...accounts];
+  // an unnamed account is called after its service already, e.g. "Spotify [2]"
+  return names.every((name) => name.startsWith(service))
+    ? names.join(", ")
+    : `${service} (${names.join(", ")})`;
+}
+
+/**
+ * Tooltip for the icon of getListItemProviderIconDomain, undefined for the
+ * library badge, which has a title of its own.
+ */
+export function getListItemProviderIconTitle(
+  item: MediaItemType | ItemMapping,
+): string | undefined {
+  const domain = getListItemProviderIconDomain(item);
+  if (domain === "library" || !("provider_mappings" in item)) return undefined;
+  return providerAccountsTitle(domain, item.provider_mappings ?? []);
+}
+
+/**
  * Provider domain for a browse entry that stands for a provider itself,
  * undefined for anything else.
  */

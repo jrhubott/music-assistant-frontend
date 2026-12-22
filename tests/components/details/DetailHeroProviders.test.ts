@@ -11,6 +11,7 @@ vi.mock("@/plugins/breakpoint", () => ({
 
 vi.mock("@/plugins/api/helpers", () => ({
   mappedServices: mockMappedServices,
+  providerAccountsTitle: (domain: string) => `${domain} (account)`,
 }));
 
 // the real icon reaches for the theme and the provider icon cache; the row only
@@ -62,7 +63,7 @@ describe("DetailHeroProviders", () => {
     expect(link.attributes("href")).toBe("https://tidal.com/artist/1");
     expect(link.attributes("target")).toBe("_blank");
     expect(link.attributes("rel")).toBe("noopener noreferrer");
-    expect(link.attributes("aria-label")).toBe("Tidal");
+    expect(link.attributes("aria-label")).toBe("tidal (account)");
   });
 
   it("does not link a service without a web page", () => {
@@ -78,7 +79,7 @@ describe("DetailHeroProviders", () => {
     const service = wrapper.get(".detail-hero-providers__service");
     expect(service.attributes("tabindex")).toBe("0");
     expect(service.attributes("role")).toBe("img");
-    expect(service.attributes("aria-label")).toBe("Spotify");
+    expect(service.attributes("aria-label")).toBe("spotify (account)");
   });
 
   it("names a service in a tooltip when its icon gets focus", async () => {
@@ -93,7 +94,7 @@ describe("DetailHeroProviders", () => {
       await flushPromises();
 
       expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
-        "Tidal",
+        "tidal (account)",
       );
       // the tooltip replaces the icon's own browser title
       expect(

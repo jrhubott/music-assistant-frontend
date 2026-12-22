@@ -231,6 +231,7 @@
           <div class="ml-auto flex shrink-0 items-center gap-2.5">
             <ProviderIcon
               :domain="getListItemProviderIconDomain(item)"
+              :title="getListItemProviderIconTitle(item)"
               :size="18"
             />
             <button
@@ -417,7 +418,10 @@ import {
 import { getGroupedWithLabel, getPlayerDisplayName } from "@/helpers/players";
 import { getArtistsString } from "@/helpers/utils";
 import { api } from "@/plugins/api";
-import { getListItemProviderIconDomain } from "@/plugins/api/helpers";
+import {
+  getListItemProviderIconDomain,
+  getListItemProviderIconTitle,
+} from "@/plugins/api/helpers";
 import {
   ArtistType,
   MediaType,

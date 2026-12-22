@@ -17,9 +17,9 @@
       v-else-if="iconDataUri"
       class="d-flex align-center justify-center align-content-center justify-content-center"
       :style="`width: var(--provider-icon-size, ${size}px);height: var(--provider-icon-size, ${size}px);${applyInvert ? 'filter: invert(1);' : ''}`"
-      :title="hideTitle ? undefined : providerName"
+      :title="hideTitle ? undefined : label"
     >
-      <img class="provider-img" :src="iconDataUri" :alt="providerName" />
+      <img class="provider-img" :src="iconDataUri" :alt="label" />
     </div>
   </div>
 </template>
@@ -27,11 +27,14 @@
 <script setup lang="ts">
 import { LibraryBig } from "@lucide/vue";
 import { useProviderIcon } from "@/composables/useProviderIcon";
+import { computed } from "vue";
 
 export interface Props {
   domain: string;
   size: number;
   monochrome?: boolean;
+  // replaces the service's name in the tooltip, e.g. to name the account too
+  title?: string;
   // set when the parent shows its own tooltip, so the browser's title does not double it
   hideTitle?: boolean;
 }
@@ -41,6 +44,8 @@ const { iconDataUri, applyInvert, providerName } = useProviderIcon(
   () => props.domain,
   { monochrome: () => props.monochrome },
 );
+
+const label = computed(() => props.title || providerName.value);
 </script>
 
 <style>
