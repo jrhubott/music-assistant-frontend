@@ -3,11 +3,6 @@
     <!-- Listen in (shared audio) -->
     <PartyListenIn />
 
-    <PartyHostMode :queue="currentQueue" />
-
-    <!-- Nickname shown on the party screen with the guest's requests -->
-    <PartyNickname />
-
     <!-- Search: same dropdown experience as the quiz setup; picking a track
          shows it below with the boost/request actions, picking an artist
          drills into that artist's tracks -->
@@ -55,7 +50,6 @@
           />
         </div>
       </div>
-      <PartyShoutOut v-model="shoutOut" />
       <!-- Loading state -->
       <div v-if="loadingArtistTracks" class="loading-state">
         <Spinner class="size-12 text-primary" />
@@ -67,9 +61,9 @@
           v-for="track in artistTracks"
           :key="`track-${track.item_id}`"
           :item="track"
-          :boost-enabled="boostEnabled || isHost"
-          :add-queue-enabled="addQueueEnabled || isHost"
-          :rate-limiting-enabled="rateLimitingEnabled && !isHost"
+          :boost-enabled="boostEnabled"
+          :add-queue-enabled="addQueueEnabled"
+          :rate-limiting-enabled="rateLimitingEnabled"
           :boost-tokens="boostTokens"
           :add-queue-tokens="addQueueTokens"
           :boost-badge-color="boostBadgeColor"
@@ -125,12 +119,11 @@
           />
         </div>
       </div>
-      <PartyShoutOut v-model="shoutOut" />
       <PartyResultItem
         :item="pickedTrack"
-        :boost-enabled="boostEnabled || isHost"
-        :add-queue-enabled="addQueueEnabled || isHost"
-        :rate-limiting-enabled="rateLimitingEnabled && !isHost"
+        :boost-enabled="boostEnabled"
+        :add-queue-enabled="addQueueEnabled"
+        :rate-limiting-enabled="rateLimitingEnabled"
         :boost-tokens="boostTokens"
         :add-queue-tokens="addQueueTokens"
         :boost-badge-color="boostBadgeColor"
@@ -170,29 +163,19 @@
       @queue-scroll="handleQueueScroll"
       @boost-queue-item="boostQueueItem"
     />
-
-    <!-- Reactions that float up the party screen -->
-    <PartyReactionBar />
   </div>
 </template>
 
 <script setup lang="ts">
 import MediaSearch from "@/components/MediaSearch.vue";
-import PartyHostMode from "@/components/party/PartyHostMode.vue";
 import PartyListenIn from "@/components/party/PartyListenIn.vue";
-import PartyNickname from "@/components/party/PartyNickname.vue";
-import PartyReactionBar from "@/components/party/PartyReactionBar.vue";
 import PartyQueueSection from "@/components/party/PartyQueueSection.vue";
 import PartyResultItem from "@/components/party/PartyResultItem.vue";
-import PartyShoutOut from "@/components/party/PartyShoutOut.vue";
 import PartyTokensBadge from "@/components/party/PartyTokensBadge.vue";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
 import { useGuestArtistTracks } from "@/composables/guest/useGuestArtistTracks";
 import { useGuestQueue } from "@/composables/guest/useGuestQueue";
-import { usePartyGuestTokens } from "@/composables/party/usePartyGuestTokens";
-import { usePartyHost } from "@/composables/party/usePartyHost";
-import { usePartyNickname } from "@/composables/party/usePartyNickname";
 import { usePartyConfig } from "@/composables/usePartyConfig";
 import { useRateLimiting } from "@/composables/useRateLimiting";
 import { queuedGuestTrackUris } from "@/helpers/queue_position";
@@ -219,9 +202,6 @@ import {
 } from "vue";
 import { toast } from "vue-sonner";
 
-// Sent by the server when the party only plays songs with lyrics
-const REASON_NO_LYRICS = "no_lyrics";
-
 // --- Composables ---
 const { config: partyConfig, fetchConfig } = usePartyConfig();
 const rateLimit = useRateLimiting();
@@ -247,12 +227,6 @@ const {
   getTimeUntilNextAddQueueToken,
   getTimeUntilNextSkipToken,
 } = rateLimit;
-
-const { isHost, addToQueue: hostAddToQueue } = usePartyHost();
-const startHostTokenSync = usePartyGuestTokens(rateLimit);
-const { nickname } = usePartyNickname();
-// Shout-out for the next song this guest requests
-const shoutOut = ref("");
 
 const queue = useGuestQueue();
 const {
@@ -293,14 +267,11 @@ const onSearchSelect = (item: MediaItemTypeOrItemMapping) => {
   }
 };
 
-// a host may queue a song twice
 const queuedUris = computed(() =>
-  isHost.value
-    ? new Set<string>()
-    : queuedGuestTrackUris(
-        queueItems.value,
-        partyConfig.value?.prevent_duplicate_tracks ?? true,
-      ),
+  queuedGuestTrackUris(
+    queueItems.value,
+    partyConfig.value?.prevent_duplicate_tracks ?? true,
+  ),
 );
 
 // --- Template-specific state ---
@@ -353,29 +324,7 @@ const handleBack = () => {
 };
 
 // --- Action glue (bridges rate limiting + API + snackbar) ---
-const addAsHost = async (item: Track | Artist, position: "next" | "end") => {
-  const key = `${item.media_type}-${item.item_id}-${position}`;
-  if (addingItems.value.has(key)) return;
-  addingItems.value.add(key);
-  const result = await hostAddToQueue(item.uri, position === "next");
-  addingItems.value.delete(key);
-  if (result === "no_lyrics") {
-    toast.warning($t("providers.party.guest_page.no_lyrics", [item.name]));
-  } else if (result === "failed") {
-    toast.error($t("providers.party.guest_page.add_to_queue_failed"));
-  } else {
-    addedItems.value.add(item.uri);
-    toast.success(
-      $t("providers.party.guest_page.item_added_to_queue", [item.name]),
-    );
-  }
-};
-
 const addToQueue = async (item: Track | Artist, position: "next" | "end") => {
-  if (isHost.value) {
-    await addAsHost(item, position);
-    return;
-  }
   if (position === "next" && !boostEnabled.value) {
     toast.warning($t("providers.party.guest_page.boost_disabled"));
     return;
@@ -414,19 +363,8 @@ const addToQueue = async (item: Track | Artist, position: "next" | "end") => {
     const result = (await api.sendCommand("party/add_to_queue", {
       uri: item.uri,
       boost: position === "next",
-      guest_name: nickname.value || undefined,
-      message: shoutOut.value || undefined,
-    })) as {
-      success: boolean;
-      reason?: string;
-      boosted: boolean;
-      started_playback: boolean;
-    };
+    })) as { success: boolean; boosted: boolean; started_playback: boolean };
 
-    if (result.reason === REASON_NO_LYRICS) {
-      toast.warning($t("providers.party.guest_page.no_lyrics", [item.name]));
-      return;
-    }
     if (!result.success) {
       throw new Error("Server rejected the request");
     }
@@ -440,7 +378,6 @@ const addToQueue = async (item: Track | Artist, position: "next" | "end") => {
     }
 
     addedItems.value.add(item.uri);
-    shoutOut.value = "";
 
     const message =
       position === "next"
@@ -474,17 +411,8 @@ const boostQueueItem = async (item: QueueItem) => {
   try {
     const result = (await api.sendCommand("party/boost_queue_item", {
       queue_item_id: item.queue_item_id,
-      guest_name: nickname.value || undefined,
-    })) as { success: boolean; reason?: string };
+    })) as { success: boolean };
 
-    if (result.reason === REASON_NO_LYRICS) {
-      toast.warning(
-        $t("providers.party.guest_page.no_lyrics", [
-          item.media_item?.name || item.name,
-        ]),
-      );
-      return;
-    }
     if (!result.success) {
       throw new Error("Server rejected the request");
     }
@@ -640,8 +568,6 @@ const fetchAndApplyConfig = async () => {
   }
 };
 
-let cleanupHostTokens: (() => void) | undefined;
-
 onMounted(async () => {
   await fetchAndApplyConfig();
   // Each await can outlast the view, and the unmount hook only reaches what
@@ -652,7 +578,6 @@ onMounted(async () => {
   window.addEventListener("popstate", handleBack);
 
   cleanupCountdown = rateLimit.startCountdown();
-  cleanupHostTokens = startHostTokenSync();
 
   await refreshPartyPlayer();
   if (unmounted) return;
@@ -691,7 +616,6 @@ onBeforeUnmount(() => {
   window.removeEventListener("popstate", handleBack);
   cleanupQueueEvents?.();
   cleanupCountdown?.();
-  cleanupHostTokens?.();
   cleanupProvidersSub?.();
   cleanupQueueUpdatedSub?.();
 });

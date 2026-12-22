@@ -1,11 +1,9 @@
-import LyricsViewer from "@/components/LyricsViewer.vue";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import api from "@/plugins/api";
 import {
   EventType,
   ImageType,
   PlaybackState,
-  type PartyConfig,
   type PlayerQueue,
   type QueueItem,
   type Scope,
@@ -56,7 +54,6 @@ const events = vi.hoisted(() => {
 vi.mock("@/plugins/api", () => {
   const api = {
     baseUrl: "",
-    serverInfo: { value: undefined },
     players: {},
     providers: {},
     queues: {},
@@ -86,15 +83,10 @@ vi.mock("@vueuse/core", async (importOriginal) => ({
   useColorMode: () => ({ value: "light" }),
 }));
 
-// The party config a test sets before mounting; null is a party with nothing set.
-const partyConfig = vi.hoisted(() => ({
-  current: null as Partial<PartyConfig> | null,
-}));
-
 vi.mock("@/composables/usePartyConfig", () => ({
   usePartyConfig: () => ({
-    config: { value: partyConfig.current },
-    fetchConfig: vi.fn(async () => partyConfig.current),
+    config: { value: null },
+    fetchConfig: vi.fn().mockResolvedValue(null),
   }),
 }));
 
@@ -418,58 +410,6 @@ describe("PartyDashboardView event subscriptions", () => {
   });
 });
 
-describe("PartyDashboardView opened while the party plugin still loads", () => {
-  const queueAt = (current_index: number) =>
-    ({ queue_id: "q1", current_index }) as never;
-  let pluginLoaded: boolean;
-
-  beforeEach(() => {
-    events.listeners.length = 0;
-    store.frameless = false;
-    store.activePlayerId = undefined;
-    store.activePlayerQueue = undefined;
-    pluginLoaded = false;
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(api.sendCommand).mockImplementation((async (command: string) => {
-      if (!pluginLoaded) throw new Error(`Invalid command: ${command}`);
-      return "party_player_1";
-    }) as never);
-    vi.mocked(api.getPlayerQueueItems).mockClear();
-  });
-
-  afterEach(() => {
-    wrapper?.unmount();
-    wrapper = undefined;
-    store.activePlayerId = undefined;
-    store.activePlayerQueue = undefined;
-    vi.mocked(console.error).mockRestore();
-    vi.mocked(api.sendCommand).mockReset();
-    vi.mocked(api.sendCommand).mockResolvedValue(null as never);
-  });
-
-  it("picks up the party player once the plugin has loaded", async () => {
-    await mountView();
-    expect(store.activePlayerId).toBeUndefined();
-
-    pluginLoaded = true;
-    events.emit(EventType.PROVIDERS_UPDATED, {});
-    await flushPromises();
-
-    expect(store.activePlayerId).toBe("party_player_1");
-  });
-
-  it("keeps following the queue after the failed lookup", async () => {
-    store.activePlayerQueue = queueAt(10);
-    await mountView();
-
-    store.activePlayerQueue = queueAt(20);
-    events.emit(EventType.QUEUE_UPDATED, { object_id: "q1" });
-    await flushPromises();
-
-    expect(api.getPlayerQueueItems).toHaveBeenLastCalledWith("q1", 6, 18);
-  });
-});
-
 describe("PartyDashboardView screen wake lock", () => {
   let wakeLock: ReturnType<typeof fakeWakeLock>;
 
@@ -637,136 +577,4 @@ describe("PartyDashboardView party settings", () => {
     expect(guestAccessDialogOpen(view)).toBe(false);
     expect(view.find(PARTY_SETTINGS).exists()).toBe(false);
   });
-});
-
-describe("PartyDashboardView karaoke lyrics", () => {
-  afterEach(() => {
-    wrapper?.unmount();
-    wrapper = undefined;
-    partyConfig.current = null;
-  });
-
-  it("holds the lyrics back by the configured delay", async () => {
-    partyConfig.current = {
-      karaoke_mode: true,
-      highlight_ahead: true,
-      lyrics_delay: 350,
-    };
-
-    const view = await mountView();
-
-    // LyricsViewer's offset moves the lyrics forward, so a delay is negative
-    expect(view.getComponent(LyricsViewer).props("offset")).toBe(-0.35);
-  });
-
-  it("leaves the lyrics on time without a delay", async () => {
-    partyConfig.current = { karaoke_mode: true, highlight_ahead: true };
-
-    const view = await mountView();
-
-    expect(view.getComponent(LyricsViewer).props("offset")).toBe(0);
-  });
-
-  it.each([
-    [true, true],
-    [false, false],
-    [undefined, true],
-  ])(
-    "with word_highlight %s sets word highlighting to %s",
-    async (setting, expected) => {
-      partyConfig.current = {
-        karaoke_mode: true,
-        highlight_ahead: true,
-        word_highlight: setting,
-      };
-
-      const view = await mountView();
-
-      expect(view.getComponent(LyricsViewer).props("wordHighlight")).toBe(
-        expected,
-      );
-    },
-  );
-});
-
-describe("PartyDashboardView anti burn-in", () => {
-  const TEN_MINUTES_MS = 10 * 60 * 1000;
-  const START_MS = 1_000_000;
-  const song = (id: string) => ({ queue_item_id: id }) as QueueItem;
-  const isSwapped = (view: VueWrapper) =>
-    view.get(".karaoke-qr").attributes("style")?.includes("right: 2vw") ??
-    false;
-
-  let now: ReturnType<typeof vi.spyOn>;
-
-  afterEach(() => {
-    wrapper?.unmount();
-    wrapper = undefined;
-    partyConfig.current = null;
-    store.curQueueItem = undefined;
-    now.mockRestore();
-  });
-
-  const mountBurnInView = async () => {
-    now = vi.spyOn(Date, "now").mockReturnValue(START_MS);
-    store.curQueueItem = song("first");
-    partyConfig.current = { karaoke_mode: true, anti_burn_in: true };
-    return mountView();
-  };
-
-  const changeSong = async (id: string, atMs: number) => {
-    now.mockReturnValue(START_MS + atMs);
-    store.curQueueItem = song(id);
-    await flushPromises();
-  };
-
-  it("stays put during a song however long it runs", async () => {
-    const view = await mountBurnInView();
-
-    now.mockReturnValue(START_MS + TEN_MINUTES_MS * 3);
-    await flushPromises();
-
-    expect(isSwapped(view)).toBe(false);
-  });
-
-  it("does not swap on a song change inside ten minutes", async () => {
-    const view = await mountBurnInView();
-
-    await changeSong("second", TEN_MINUTES_MS - 1);
-
-    expect(isSwapped(view)).toBe(false);
-  });
-
-  it("swaps at the first song change after ten minutes", async () => {
-    const view = await mountBurnInView();
-
-    await changeSong("second", TEN_MINUTES_MS);
-    expect(isSwapped(view)).toBe(true);
-
-    await changeSong("third", TEN_MINUTES_MS + 1);
-    expect(isSwapped(view)).toBe(true);
-  });
-
-  it("moves the party name to the other side with the swap", async () => {
-    const view = await mountBurnInView();
-    const topbar = view.get('[data-testid="party-topbar"]');
-    expect(topbar.classes()).not.toContain("flex-row-reverse");
-
-    await changeSong("second", TEN_MINUTES_MS);
-    expect(topbar.classes()).toContain("flex-row-reverse");
-  });
-
-  it.each([
-    [false, ENTER_FULLSCREEN],
-    [true, EXIT_FULLSCREEN],
-  ])(
-    "hides the fullscreen button (frameless: %s)",
-    async (frameless, button) => {
-      store.frameless = frameless;
-      const view = await mountBurnInView();
-
-      expect(view.find(button).exists()).toBe(false);
-      store.frameless = false;
-    },
-  );
 });

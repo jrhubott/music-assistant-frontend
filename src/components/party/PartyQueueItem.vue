@@ -5,10 +5,8 @@
       'queue-item-current': absoluteIndex === currentQueueIndex,
       'queue-item-played': absoluteIndex < currentQueueIndex,
       'queue-item--expanded': isExpanded,
-      'queue-item--clickable': canExpand,
-      'ring-2 ring-primary': isDropTarget,
+      'queue-item--clickable': absoluteIndex > currentQueueIndex,
     }"
-    :data-party-queue-index="absoluteIndex"
     @click="onItemClick"
   >
     <div class="queue-item-info">
@@ -34,20 +32,6 @@
           {{ subtitle }}
         </MarqueeText>
       </div>
-      <button
-        v-if="isHost && isUpcoming"
-        type="button"
-        class="shrink-0 cursor-grab touch-none p-2 opacity-70"
-        :aria-label="$t('providers.party.guest_page.host_drag')"
-        :title="$t('providers.party.guest_page.host_drag')"
-        @click.stop
-        @pointerdown.stop="drag.onPointerDown"
-        @pointermove="drag.onPointerMove"
-        @pointerup="drag.onPointerUp"
-        @pointercancel="drag.onPointerCancel"
-      >
-        <GripVertical :size="18" />
-      </button>
 
       <!-- Guest request badge -->
       <span
@@ -76,30 +60,19 @@
         </Button>
       </div>
     </template>
-
-    <!-- Host tools, enforced by the server -->
-    <PartyHostItemActions
-      v-if="isExpanded && isHost"
-      :item="item"
-      :is-upcoming="isUpcoming"
-      :can-move-up="absoluteIndex > currentQueueIndex + 1"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import MarqueeText from "@/components/MarqueeText.vue";
 import NowPlayingBadge from "@/components/NowPlayingBadge.vue";
-import PartyHostItemActions from "@/components/party/PartyHostItemActions.vue";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
-import { usePartyHost } from "@/composables/party/usePartyHost";
-import { usePartyQueueDrag } from "@/composables/party/usePartyQueueDrag";
 import { getMediaItemImageUrl } from "@/helpers/utils";
 import type { QueueItem } from "@/plugins/api/interfaces";
 import { $t } from "@/plugins/i18n";
-import { GripVertical, Music, Rocket, UserRound } from "@lucide/vue";
+import { Music, Rocket, UserRound } from "@lucide/vue";
 import Color from "color";
 import { computed } from "vue";
 
@@ -131,26 +104,8 @@ const boostDisabled = computed(
   () => props.rateLimitingEnabled && props.boostTokens <= 0,
 );
 
-const { isHost, moveItem } = usePartyHost();
-
-const drag = usePartyQueueDrag(
-  () => absoluteIndex.value,
-  () => props.currentQueueIndex + 1,
-  (posShift) => moveItem(props.item.queue_item_id, posShift),
-);
-const isDropTarget = computed(
-  () => drag.dropIndex.value === absoluteIndex.value,
-);
-
-const isUpcoming = computed(
-  () => absoluteIndex.value > props.currentQueueIndex,
-);
-const shoutOut = computed(() => props.item.extra_attributes?.party_message);
-// a host can also act on the song that is playing and on played songs
-const canExpand = computed(() => isUpcoming.value || isHost.value);
-
 const onItemClick = () => {
-  if (canExpand.value) {
+  if (absoluteIndex.value > props.currentQueueIndex) {
     emit("toggleExpand", props.item.queue_item_id);
   }
 };

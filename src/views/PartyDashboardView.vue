@@ -1,8 +1,5 @@
 <template>
-  <div
-    :class="['party-view', { 'party-view--tips': showTipBar }]"
-    :style="gradientBackgroundStyle"
-  >
+  <div class="party-view" :style="gradientBackgroundStyle">
     <!-- MilkDrop visualizer takes over the backdrop when enabled -->
     <VisualizerCanvas
       v-if="visualizerActive"
@@ -43,20 +40,15 @@
           'party-content--light-text': useLightChrome,
         },
       ]"
-      :style="{ '--party-leaderboard-space': `${leaderboardSpace}px` }"
     >
       <!-- Topbar -->
       <div
-        data-testid="party-topbar"
-        :class="[
-          'absolute top-0 left-0 right-0 z-10 flex items-center justify-between gap-3 px-4 py-2',
-          { 'flex-row-reverse': swapped },
-        ]"
+        class="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-2"
         style="background: transparent"
       >
-        <!-- Party name: left, or right while the anti burn-in swap is on -->
+        <!-- Left: party name -->
         <span
-          class="font-semibold select-none truncate min-w-0"
+          class="font-semibold select-none truncate min-w-0 mr-3"
           :style="{
             color: chromeTextColor,
             fontSize: 'clamp(0.85rem, 1.5vw, 1.5rem)',
@@ -65,7 +57,7 @@
           {{ partyName }}
         </span>
 
-        <!-- Controls: opposite the party name -->
+        <!-- Right: controls -->
         <div class="flex items-center gap-2 shrink-0">
           <!-- Guest access badge sits ahead of the icon cluster -->
           <template v-if="!isFullscreen">
@@ -110,7 +102,7 @@
 
           <!-- Fullscreen: minimize button -->
           <Button
-            v-if="showMinimizeButton"
+            v-if="isFullscreen && !hideBackButton"
             variant="ghost-icon"
             size="icon-sm"
             :aria-label="$t('tooltip.exit_fullscreen')"
@@ -133,7 +125,6 @@
             </Button>
             <ShowDashboardButton dashboard="party" />
             <Button
-              v-if="!antiBurnIn"
               variant="ghost-icon"
               size="icon-sm"
               :aria-label="$t('tooltip.enter_fullscreen')"
@@ -152,11 +143,7 @@
           class="karaoke-qr"
           :style="swapped ? { left: 'auto', right: '2vw' } : undefined"
         >
-          <PartyQR
-            :qr-dark="qrDarkColor"
-            alternate
-            @available="qrAvailable = $event"
-          />
+          <PartyQR :qr-dark="qrDarkColor" @available="qrAvailable = $event" />
         </div>
 
         <div
@@ -182,21 +169,17 @@
             :lrc-lyrics="currentLyrics.synced"
             :anticipation="10"
             :highlight-ahead="highlightAhead"
-            :offset="lyricsOffset"
-            :word-highlight="wordHighlight"
-            break-cue
           />
         </div>
 
         <div class="karaoke-track-stack">
-          <div v-if="queueEmpty" class="empty-state empty-state--karaoke">
+          <div
+            v-if="!store.curQueueItem && !visibleItems.length"
+            class="empty-state empty-state--karaoke"
+          >
             <Music :size="60" class="empty-icon" />
             <h2 class="empty-title">
-              {{
-                qrAvailable
-                  ? $t("providers.party.empty_queue_message")
-                  : $t("providers.party.nothing_playing")
-              }}
+              {{ $t("providers.party.nothing_playing") }}
             </h2>
           </div>
           <TransitionGroup
@@ -227,7 +210,7 @@
       >
         <!-- QR Code and Lyrics -->
         <div
-          v-show="(qrAvailable && !queueEmpty) || displayLyrics"
+          v-show="qrAvailable || displayLyrics"
           :class="[
             'qr-section',
             {
@@ -257,32 +240,21 @@
               :lyrics="currentLyrics.plain"
               :lrc-lyrics="currentLyrics.synced"
               :highlight-ahead="highlightAhead"
-              :offset="lyricsOffset"
               :text-color="lyricsTextColor"
-              :word-highlight="wordHighlight"
-              break-cue
             />
           </div>
         </div>
 
         <!-- Track Stack or Empty State -->
-        <div class="track-stack" :style="swapped ? { order: -1 } : undefined">
-          <!-- Empty State: with guest access, invite guests to pick the first song -->
-          <div v-if="queueEmpty && qrAvailable" class="empty-state">
-            <h2 class="empty-title">
-              {{ $t("providers.party.empty_queue_title") }}
-            </h2>
-            <p class="empty-message">
-              {{ $t("providers.party.empty_queue_message") }}
-            </p>
-            <div class="empty-qr">
-              <PartyQR
-                :qr-dark="qrDarkColor"
-                @available="qrAvailable = $event"
-              />
-            </div>
-          </div>
-          <div v-else-if="queueEmpty" class="empty-state">
+        <div
+          class="track-stack"
+          :style="swapped && !displayLyrics ? { order: -1 } : undefined"
+        >
+          <!-- Empty State -->
+          <div
+            v-if="!store.curQueueItem && !visibleItems.length"
+            class="empty-state"
+          >
             <Music :size="120" class="empty-icon" />
             <h2 class="empty-title">
               {{ $t("providers.party.nothing_playing") }}
@@ -313,21 +285,17 @@
         </div>
       </div>
     </div>
-    <PartyTipCaption
-      v-if="showTipBar"
-      :tips="tips"
-      :light-text="useLightChrome"
-    />
-    <!-- Reactions, request animations and the leaderboard -->
-    <PartyScreenExtras
-      v-if="!accessError"
-      :party-instance-id="partyInstanceId"
-      :light-text="useLightChrome"
-      :request-badge-color="requestBadgeColor"
-      :boost-badge-color="boostBadgeColor"
-      :swapped="swapped"
-      @leaderboard-space="leaderboardSpace = $event"
-    />
+    <div
+      class="absolute flex items-center gap-2 opacity-50 font-medium"
+      :style="{
+        color: chromeTextColor,
+        bottom: 'var(--party-player-bottom)',
+        right: 'var(--party-player-right)',
+      }"
+    >
+      <span>{{ $t("providers.party.powered_by") }}</span>
+      <img :src="maLogoSrc" alt="Music Assistant" class="h-5 w-auto" />
+    </div>
 
     <!-- Guest Access Toggle Dialog -->
     <AlertDialog v-model:open="showGuestAccessDialog">
@@ -367,8 +335,6 @@
 import ShowDashboardButton from "@/components/ShowDashboardButton.vue";
 import LyricsViewer from "@/components/LyricsViewer.vue";
 import PartyQR from "@/components/party/PartyQR.vue";
-import PartyTipCaption from "@/components/party/PartyTipCaption.vue";
-import PartyScreenExtras from "@/components/party/PartyScreenExtras.vue";
 import VisualizerCanvas from "@/components/VisualizerCanvas.vue";
 import PartyTrackCard from "@/components/party/PartyTrackCard.vue";
 import {
@@ -384,9 +350,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLyricsElapsedTime } from "@/composables/lyrics/useLyricsElapsedTime";
 import { usePartyConfig } from "@/composables/usePartyConfig";
-import { useReloadOnServerUpdate } from "@/composables/useReloadOnServerUpdate";
 import { useVisualizer } from "@/composables/visualizer/useVisualizer";
-import { partyTips } from "@/helpers/party_tips";
 import {
   ImageColorPalette,
   getMediaItemImage,
@@ -422,22 +386,16 @@ import { useRouter } from "vue-router";
 
 const router = useRouter();
 const { config: partyConfig, fetchConfig } = usePartyConfig();
-useReloadOnServerUpdate();
+const logoSrc = new URL("@/assets/logo/logo.svg", import.meta.url).href;
+const logoDarkSrc = new URL("@/assets/logo/logo-dark.svg", import.meta.url)
+  .href;
 
 // Set by the unmount hook, so the async work below can tell that the view it
 // belongs to is gone before it acts on a result.
 let unmounted = false;
 
 const refreshPartyPlayer = async () => {
-  let partyPlayerId: string | null;
-  try {
-    partyPlayerId = await api.sendCommand<string | null>("party/player");
-  } catch (error) {
-    // The party plugin loads a few seconds after the server starts accepting
-    // connections; PROVIDERS_UPDATED brings us back here once it has.
-    console.error("Failed to fetch party player:", error);
-    return;
-  }
+  const partyPlayerId = await api.sendCommand<string | null>("party/player");
   // Leaving the view mid-request would otherwise hand the whole app the party
   // player, over whatever the next route picked.
   if (unmounted) return;
@@ -452,20 +410,11 @@ const refreshPartyPlayer = async () => {
 
 const qrAvailable = ref(true); // Optimistic default; PartyQR emits false if guest access disabled
 const displayLyrics = computed(() => karaokeMode.value); // Lyrics shown whenever karaoke mode is on
-const leaderboardSpace = ref(0); // px the corner leaderboard takes from the bottom
 const karaokeMode = ref(false); // Whether karaoke mode layout is active
 const highlightAhead = ref(true); // Whether lyric highlight finishes at LRC time
-const wordHighlight = computed(() => partyConfig.value?.word_highlight ?? true);
-// The configured lyrics delay, in milliseconds, holds the lyrics back to match
-// speakers that play late; LyricsViewer takes it as a seconds offset forward.
-const MS_PER_SECOND = 1000;
-const lyricsOffset = computed(() => {
-  const delayMs = partyConfig.value?.lyrics_delay ?? 0;
-  return delayMs ? -delayMs / MS_PER_SECOND : 0;
-});
-const antiBurnIn = ref(false); // Swap QR/track sides between songs
+const antiBurnIn = ref(false); // Swap QR/track sides periodically
 const swapped = ref(false); // Current swap state for anti burn-in
-let lastBurnInSwap = 0;
+let burnInInterval: ReturnType<typeof setInterval> | null = null;
 const accessError = ref("");
 const showGuestAccessDialog = ref(false);
 const guestAccessSaving = ref(false);
@@ -501,9 +450,6 @@ const toggleGuestAccess = async () => {
 const requestBadgeColor = ref("");
 const boostBadgeColor = ref("");
 const isFullscreen = computed(() => store.frameless);
-const showMinimizeButton = computed(
-  () => isFullscreen.value && !hideBackButton.value && !antiBurnIn.value,
-);
 const colorMode = useColorMode();
 const isDark = computed(() => colorMode.value === "dark");
 const darkBackground = computed(
@@ -522,6 +468,9 @@ const useLightChrome = computed(
 );
 const chromeTextColor = computed(() =>
   useLightChrome.value ? "#FFFFFF" : "rgba(var(--v-theme-on-surface), 0.9)",
+);
+const maLogoSrc = computed(() =>
+  useLightChrome.value ? logoSrc : logoDarkSrc,
 );
 const qrDarkColor = computed(() =>
   useLightChrome.value ? "#FFFFFF" : "#000000",
@@ -689,14 +638,6 @@ const visibleItems = computed(() => {
 
   return items;
 });
-
-const queueEmpty = computed(
-  () => !store.curQueueItem && !visibleItems.value.length,
-);
-const tips = computed(() =>
-  partyTips(partyConfig.value, qrAvailable.value, queueEmpty.value),
-);
-const showTipBar = computed(() => !accessError.value && tips.value.length > 0);
 
 // Helper to compute position for each item
 const getPosition = (item: QueueItem) => {
@@ -877,28 +818,27 @@ const handleVisibilityChange = () => {
 };
 
 // Lifecycle and event subscriptions
-const BURN_IN_MIN_SWAP_MS = 10 * 60 * 1000; // 10 minutes
+const BURN_IN_SWAP_MS = 10 * 60 * 1000; // 10 minutes
 
 // onMounted subscribes after its awaits, where the component is no longer the
 // active instance and onBeforeUnmount would be a no-op, so the subscriptions
 // are collected here for the unmount hook registered at setup level.
 const unsubscribers: Array<() => void> = [];
 
-watch(antiBurnIn, () => {
-  swapped.value = false;
-  lastBurnInSwap = Date.now();
+watch(antiBurnIn, (enabled) => {
+  if (burnInInterval) {
+    clearInterval(burnInInterval);
+    burnInInterval = null;
+  }
+  if (enabled) {
+    swapped.value = false;
+    burnInInterval = setInterval(() => {
+      swapped.value = !swapped.value;
+    }, BURN_IN_SWAP_MS);
+  } else {
+    swapped.value = false;
+  }
 });
-
-// Moving the layout mid-song would pull the lyrics away from whoever is singing.
-watch(
-  () => store.curQueueItem?.queue_item_id,
-  (queueItemId) => {
-    if (!antiBurnIn.value || !queueItemId) return;
-    if (Date.now() - lastBurnInSwap < BURN_IN_MIN_SWAP_MS) return;
-    swapped.value = !swapped.value;
-    lastBurnInSwap = Date.now();
-  },
-);
 
 onMounted(async () => {
   // Registered before the first await, so that leaving the view while one is
@@ -906,8 +846,38 @@ onMounted(async () => {
   // already removed it.
   document.addEventListener("visibilitychange", handleVisibilityChange);
 
-  // Subscribed before the first request as well, so that one failing or being
-  // slow cannot leave the screen without updates.
+  // Request wake lock to keep screen on
+  await requestWakeLock();
+
+  // Set active player from party config (needed when opened in a new tab
+  // where the Default layout's player selection logic doesn't run)
+  await refreshPartyPlayer();
+
+  // Fetch party configuration via shared composable
+  const config = await fetchConfig();
+
+  // Leaving the view while the awaits above are still in flight runs the
+  // unmount hook before anything below has been registered, so bail out
+  // rather than subscribe to events nothing will clean up.
+  if (unmounted) return;
+
+  if (config) {
+    if (config.karaoke_mode !== undefined) {
+      karaokeMode.value = config.karaoke_mode;
+    }
+    if (config.highlight_ahead !== undefined) {
+      highlightAhead.value = config.highlight_ahead;
+    }
+    requestBadgeColor.value = config.request_badge_color ?? "#2196F3";
+    boostBadgeColor.value = config.boost_badge_color ?? "#FF5722";
+    antiBurnIn.value = config.anti_burn_in ?? false;
+  } else {
+    requestBadgeColor.value = "#2196F3";
+    boostBadgeColor.value = "#FF5722";
+  }
+
+  // Initial fetch
+  fetchQueueItems();
 
   // Subscribe to queue item updates
   unsubscribers.push(
@@ -932,7 +902,7 @@ onMounted(async () => {
   unsubscribers.push(
     api.subscribe(EventType.PROVIDERS_UPDATED, async () => {
       await refreshPartyPlayer();
-      if (!unmounted) fetchQueueItems(true);
+      fetchQueueItems(true);
     }),
   );
 
@@ -943,43 +913,11 @@ onMounted(async () => {
         const updatedQueue = api.queues[evt.object_id as string];
         if (updatedQueue?.state === PlaybackState.PLAYING) {
           await refreshPartyPlayer();
-          if (!unmounted) fetchQueueItems(true);
+          fetchQueueItems(true);
         }
       }
     }),
   );
-
-  // Request wake lock to keep screen on
-  await requestWakeLock();
-
-  // Set active player from party config (needed when opened in a new tab
-  // where the Default layout's player selection logic doesn't run)
-  await refreshPartyPlayer();
-
-  // Fetch party configuration via shared composable
-  const config = await fetchConfig();
-
-  // Leaving the view while the awaits above are still in flight runs the
-  // unmount hook first, so there is nothing left to set up.
-  if (unmounted) return;
-
-  if (config) {
-    if (config.karaoke_mode !== undefined) {
-      karaokeMode.value = config.karaoke_mode;
-    }
-    if (config.highlight_ahead !== undefined) {
-      highlightAhead.value = config.highlight_ahead;
-    }
-    requestBadgeColor.value = config.request_badge_color ?? "#2196F3";
-    boostBadgeColor.value = config.boost_badge_color ?? "#FF5722";
-    antiBurnIn.value = config.anti_burn_in ?? false;
-  } else {
-    requestBadgeColor.value = "#2196F3";
-    boostBadgeColor.value = "#FF5722";
-  }
-
-  // Initial fetch
-  fetchQueueItems();
 });
 
 // Cleanup when leaving the party view
@@ -990,6 +928,10 @@ onBeforeUnmount(() => {
   if (wakeLock) {
     wakeLock.release();
     wakeLock = null;
+  }
+  if (burnInInterval) {
+    clearInterval(burnInInterval);
+    burnInInterval = null;
   }
   document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
@@ -1067,21 +1009,6 @@ watch(
   transition: background-image 0.8s ease-in-out;
 }
 
-.party-view--tips {
-  --party-tip-bar: clamp(2.25rem, 5vh, 4.5rem);
-  --party-bottom-reserve: calc(
-    var(--party-player-bottom, 0px) + var(--party-tip-bar) + 1vh
-  );
-}
-
-.party-view--tips .party-content {
-  padding-bottom: var(--party-bottom-reserve);
-}
-
-.party-view--tips .karaoke-track-stack {
-  padding-bottom: 0;
-}
-
 .party-content--album-art,
 .party-content--album-art *,
 .party-content--light-text,
@@ -1108,24 +1035,14 @@ watch(
   justify-content: center;
   align-self: center;
   height: 60vh;
-  /* keep the QR clear of the leaderboard in the corner below; the content
-     padding already covers the part of that space taken by the tip bar */
-  --party-qr-clearance: max(
-    0px,
-    var(--party-leaderboard-space, 0px) - var(--party-bottom-reserve, 0px)
-  );
-  max-height: calc(100% - var(--party-qr-clearance));
-  margin-bottom: var(--party-qr-clearance);
 }
 
 .qr-wrapper {
   width: 100%;
   height: 100%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.5vh;
 }
 
 .qr-section--with-lyrics {
@@ -1208,12 +1125,6 @@ watch(
   color: rgba(var(--v-theme-on-surface), 0.9);
 }
 
-.empty-qr {
-  width: min(70vh, 90%);
-  height: 55vh;
-  margin-top: 1vh;
-}
-
 .empty-message {
   font-size: 1.25rem;
   color: rgba(var(--v-theme-on-surface), 0.7);
@@ -1245,10 +1156,6 @@ watch(
   left: 2vw;
   z-index: 6;
   max-width: 20vw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1vh;
 }
 
 .karaoke-qr :deep(.qr-display) {
@@ -1521,8 +1428,8 @@ watch(
   display: flex;
   flex-direction: column;
   padding-bottom: 0 !important;
-  /* bottom offset for overlays (here, the leaderboard): the page already ends
-     at the player bar, so only the tailwind spacing-1 gap is left */
+  /* bottom offset for overlays (here, "Powered by"): the page already ends at
+     the player bar, so only the tailwind spacing-1 gap is left */
   --party-player-bottom: 4px;
   /* the player bar runs the full width here, so there is no edge to line up
      with and the overlay keeps its own gap from the side */
