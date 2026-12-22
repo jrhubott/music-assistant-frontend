@@ -25,14 +25,16 @@ const { mockSearch, mockGetLibraryGenres, storeMock } = vi.hoisted(() => ({
   storeMock: { isTouchscreen: false },
 }));
 
-vi.mock("@/plugins/api", () => ({
-  api: {
+vi.mock("@/plugins/api", () => {
+  const api = {
     providers: {},
     providerManifests: {},
+    getProviderManifest: () => undefined,
     search: mockSearch,
     getLibraryGenres: mockGetLibraryGenres,
-  },
-}));
+  };
+  return { api, default: api };
+});
 
 vi.mock("@/plugins/store", () => ({
   store: storeMock,

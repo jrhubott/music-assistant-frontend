@@ -29,6 +29,7 @@ import api from "@/plugins/api";
 import {
   getDeviceName,
   getPlaylistMigrationProviders,
+  getListItemProviderIconTitle,
   getProviderRootDomain,
   mappedServices,
   isAudioSource,
@@ -457,6 +458,50 @@ describe("getPlaylistMigrationProviders", () => {
         .map((p) => p.instance_id)
         .sort(),
     ).toEqual(["builtin", "spotify--1"]);
+  });
+});
+
+describe("getListItemProviderIconTitle", () => {
+  const mapping = (instance: string, in_library: boolean) =>
+    providerMapping({
+      provider_domain: "apple_music",
+      provider_instance: instance,
+      in_library,
+    });
+
+  beforeEach(() => {
+    mocks.getProviderManifest.mockReset();
+    mocks.getProviderManifest.mockReturnValue({ name: "Apple Music" });
+    api.providers = {
+      one: providerInstance({ name: "Anna" }),
+      two: providerInstance({ name: "Ben" }),
+      unnamed: providerInstance({ name: "Apple Music [2]" }),
+    };
+  });
+
+  afterEach(() => {
+    api.providers = {};
+  });
+
+  it.each([
+    // the first mapping can be of an account that does not have the playlist
+    [[mapping("one", false), mapping("two", true)], "Apple Music (Ben)"],
+    [[mapping("one", true), mapping("two", true)], "Apple Music (Anna, Ben)"],
+    [[mapping("unnamed", true)], "Apple Music [2]"],
+    [[mapping("not-shared", true)], "Apple Music"],
+    [[mapping("one", false)], "Apple Music"],
+  ])("names the accounts holding a playlist (%#)", (mappings, title) => {
+    expect(
+      getListItemProviderIconTitle(playlist({ provider_mappings: mappings })),
+    ).toBe(title);
+  });
+
+  it("leaves the library badge to its own title", () => {
+    expect(
+      getListItemProviderIconTitle(
+        track({ provider_mappings: [mapping("one", true)] }),
+      ),
+    ).toBeUndefined();
   });
 });
 
