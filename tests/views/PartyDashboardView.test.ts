@@ -418,6 +418,58 @@ describe("PartyDashboardView event subscriptions", () => {
   });
 });
 
+describe("PartyDashboardView opened while the party plugin still loads", () => {
+  const queueAt = (current_index: number) =>
+    ({ queue_id: "q1", current_index }) as never;
+  let pluginLoaded: boolean;
+
+  beforeEach(() => {
+    events.listeners.length = 0;
+    store.frameless = false;
+    store.activePlayerId = undefined;
+    store.activePlayerQueue = undefined;
+    pluginLoaded = false;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(api.sendCommand).mockImplementation((async (command: string) => {
+      if (!pluginLoaded) throw new Error(`Invalid command: ${command}`);
+      return "party_player_1";
+    }) as never);
+    vi.mocked(api.getPlayerQueueItems).mockClear();
+  });
+
+  afterEach(() => {
+    wrapper?.unmount();
+    wrapper = undefined;
+    store.activePlayerId = undefined;
+    store.activePlayerQueue = undefined;
+    vi.mocked(console.error).mockRestore();
+    vi.mocked(api.sendCommand).mockReset();
+    vi.mocked(api.sendCommand).mockResolvedValue(null as never);
+  });
+
+  it("picks up the party player once the plugin has loaded", async () => {
+    await mountView();
+    expect(store.activePlayerId).toBeUndefined();
+
+    pluginLoaded = true;
+    events.emit(EventType.PROVIDERS_UPDATED, {});
+    await flushPromises();
+
+    expect(store.activePlayerId).toBe("party_player_1");
+  });
+
+  it("keeps following the queue after the failed lookup", async () => {
+    store.activePlayerQueue = queueAt(10);
+    await mountView();
+
+    store.activePlayerQueue = queueAt(20);
+    events.emit(EventType.QUEUE_UPDATED, { object_id: "q1" });
+    await flushPromises();
+
+    expect(api.getPlayerQueueItems).toHaveBeenLastCalledWith("q1", 6, 18);
+  });
+});
+
 describe("PartyDashboardView screen wake lock", () => {
   let wakeLock: ReturnType<typeof fakeWakeLock>;
 
