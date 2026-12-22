@@ -7,14 +7,10 @@
       "base_branch": "main",
       "strategy": "rebuild",
       "features": [
-        "feature/party-kiosk-link",
-        "feature/party-enhancements",
-        "feature/party-host-controls",
         "feature/queue-actions",
         "feature/rating-buttons",
         "feature/current-item-favorite-lookup",
         "feature/artist-top-tracks-queue",
-        "feature/party-guest-wifi",
         "feature/ai-radio-host-preview",
         "feature/settings-disabled-chain",
         "feature/provider-account-names"
@@ -26,17 +22,19 @@
       "edge_branch": "stable",
       "base_branch": "stable",
       "features": [
-        "feature/party-kiosk-link",
-        "feature/party-enhancements",
-        "feature/party-host-controls",
         "feature/queue-actions",
         "feature/rating-buttons",
         "feature/current-item-favorite-lookup",
         "feature/artist-top-tracks-queue",
-        "feature/party-guest-wifi",
         "feature/ai-radio-host-preview",
         "feature/settings-disabled-chain",
         "feature/provider-account-names"
+      ],
+      "removed_features": [
+        "feature/party-kiosk-link",
+        "feature/party-enhancements",
+        "feature/party-host-controls",
+        "feature/party-guest-wifi"
       ],
       "rebase_features": [],
       "test_command": "pnpm install --frozen-lockfile --silent && pnpm test:run && pnpm exec vue-tsc --noEmit"
