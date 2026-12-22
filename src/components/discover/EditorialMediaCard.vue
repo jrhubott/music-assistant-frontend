@@ -49,6 +49,7 @@
         v-if="providerDomain"
         class="ed-card__provider"
         :domain="providerDomain"
+        :title="getListItemProviderIconTitle(item)"
         :size="20"
       />
       <NowPlayingBadge
@@ -133,6 +134,7 @@ import {
 } from "@/helpers/utils";
 import {
   getListItemProviderIconDomain,
+  getListItemProviderIconTitle,
   getProviderRootDomain,
   isExternalItem,
   isUnmatchedExternalItem,
