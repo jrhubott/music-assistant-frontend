@@ -56,6 +56,7 @@ const events = vi.hoisted(() => {
 vi.mock("@/plugins/api", () => {
   const api = {
     baseUrl: "",
+    serverInfo: { value: undefined },
     players: {},
     providers: {},
     queues: {},
@@ -692,6 +693,15 @@ describe("PartyDashboardView anti burn-in", () => {
 
     await changeSong("third", TEN_MINUTES_MS + 1);
     expect(isSwapped(view)).toBe(true);
+  });
+
+  it("moves the party name to the other side with the swap", async () => {
+    const view = await mountBurnInView();
+    const topbar = view.get('[data-testid="party-topbar"]');
+    expect(topbar.classes()).not.toContain("flex-row-reverse");
+
+    await changeSong("second", TEN_MINUTES_MS);
+    expect(topbar.classes()).toContain("flex-row-reverse");
   });
 
   it.each([
