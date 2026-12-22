@@ -3052,7 +3052,8 @@
                 "option_value": "Option value",
                 "option_value_placeholder": "e.g. en_US-lessac-medium",
                 "add_option": "Add option",
-                "remove_option": "Remove option"
+                "remove_option": "Remove option",
+                "try_segment": "Try this segment"
             },
             "hosts": {
                 "title": "Hosts",
@@ -3072,7 +3073,11 @@
                         "segments_required": "Add at least one segment",
                         "segment_prompt_required": "Every segment needs a prompt"
                     },
-                    "default_language": "Follow server language"
+                    "default_language": "Follow server language",
+                    "try": "Try it",
+                    "try_on": "Try it on {0}",
+                    "try_no_player": "Select a player first",
+                    "trying": "Writing a sample break and playing it on {0}…"
                 },
                 "blank_host": "Blank host"
             }

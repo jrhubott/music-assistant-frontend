@@ -38,7 +38,7 @@ const segment: ShowSegment = {
 
 async function mountExpanded() {
   const wrapper = mount(SegmentRow, {
-    props: { segment, canMoveUp: false, canMoveDown: false },
+    props: { segment, canMoveUp: false, canMoveDown: false, canTry: true },
   });
   await wrapper.get('button[aria-label="Show more"]').trigger("click");
   return wrapper;
@@ -116,7 +116,7 @@ describe("SegmentRow placeholder chips", () => {
 describe("SegmentRow allow-post switch", () => {
   it("stays out of the collapsed row and appears once expanded", async () => {
     const wrapper = mount(SegmentRow, {
-      props: { segment, canMoveUp: false, canMoveDown: false },
+      props: { segment, canMoveUp: false, canMoveDown: false, canTry: true },
     });
 
     expect(wrapper.find('[role="switch"]').exists()).toBe(false);
@@ -132,6 +132,7 @@ describe("SegmentRow allow-post switch", () => {
         segment: { ...segment, plays: { kind: "end" } },
         canMoveUp: false,
         canMoveDown: false,
+        canTry: true,
       },
     });
     await wrapper.get('button[aria-label="Show more"]').trigger("click");
