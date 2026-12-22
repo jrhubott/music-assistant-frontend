@@ -20,13 +20,14 @@
         @click="react(emoji)"
         @animationend="lastSent = ''"
       >
-        {{ emoji }}
+        <PartyReactionEmoji :emoji="emoji" />
       </button>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import PartyReactionEmoji from "@/components/party/PartyReactionEmoji.vue";
 import { usePartyConfig } from "@/composables/usePartyConfig";
 import api from "@/plugins/api";
 import { $t } from "@/plugins/i18n";

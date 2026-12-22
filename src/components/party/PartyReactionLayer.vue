@@ -14,12 +14,13 @@
       }"
       @animationend="remove(reaction.id)"
     >
-      {{ reaction.emoji }}
+      <PartyReactionEmoji :emoji="reaction.emoji" />
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
+import PartyReactionEmoji from "@/components/party/PartyReactionEmoji.vue";
 import { ref } from "vue";
 
 interface FloatingReaction {
