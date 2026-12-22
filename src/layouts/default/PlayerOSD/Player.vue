@@ -20,7 +20,9 @@
       <div class="mediacontrols-bottom-center">
         <div class="player-center-controls">
           <div class="player-center-transport">
-            <div class="player-center-side-action">
+            <!-- both side slots widen for the two thumbs, so the play
+                 button stays in the middle -->
+            <div class="player-center-side-action" :data-wide="showThumbs">
               <FavoriteMenuBtn class="player-control-button" />
             </div>
 
@@ -35,7 +37,7 @@
               }"
             />
 
-            <div class="player-center-side-action">
+            <div class="player-center-side-action" :data-wide="showThumbs">
               <QueueBtn :size="22" class="player-control-button" />
             </div>
           </div>
@@ -137,6 +139,7 @@
 </template>
 
 <script setup lang="ts">
+import { useRatingControls } from "@/composables/useRatingControls";
 import { isDark } from "@/composables/useThemePreference";
 import { ImageColorPalette, paletteFromServer } from "@/helpers/utils";
 import { getBreakpointValue } from "@/plugins/breakpoint";
@@ -167,6 +170,7 @@ const showMobileVolumeControls = ref(false);
 // only from 1160px - so the speed control waits for the next breakpoint up.
 const showCenterExtras = computed(() => getBreakpointValue("bp7"));
 const showPlaybackSpeed = computed(() => getBreakpointValue("bp8"));
+const { showThumbs } = useRatingControls();
 
 /** Opens the fullscreen player, or the player picker when there is nothing to show. */
 function openActivePlayer() {
@@ -364,6 +368,11 @@ watch(
   height: 46px;
   align-items: center;
   justify-content: center;
+}
+
+/* two 40px thumbs and the gap between them */
+.player-center-side-action[data-wide="true"] {
+  width: 88px;
 }
 
 .mediacontrols :deep(.player-bar-action) {
