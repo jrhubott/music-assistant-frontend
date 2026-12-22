@@ -1,7 +1,6 @@
-import api from "@/plugins/api";
+import type { api as Api } from "@/plugins/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, type EffectScope } from "vue";
-import { useReloadOnServerUpdate } from "./useReloadOnServerUpdate";
 
 const connection = vi.hoisted(() => ({ handlers: new Set<() => void>() }));
 
@@ -14,6 +13,8 @@ vi.mock("@/plugins/api", () => ({
     },
   },
 }));
+
+let api: typeof Api;
 
 const setServerVersion = (server_version?: string) => {
   api.serverInfo.value = (
@@ -29,6 +30,7 @@ const connect = (server_version: string) => {
 describe("useReloadOnServerUpdate", () => {
   const reload = vi.fn();
   let scope: EffectScope;
+  let useReloadOnServerUpdate: () => void;
 
   const start = (loadedVersion?: string) => {
     setServerVersion(loadedVersion);
@@ -36,7 +38,11 @@ describe("useReloadOnServerUpdate", () => {
     scope.run(useReloadOnServerUpdate);
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // the loaded version lives as long as the page, so each test loads its own
+    vi.resetModules();
+    ({ useReloadOnServerUpdate } = await import("./useReloadOnServerUpdate"));
+    ({ default: api } = await import("@/plugins/api"));
     reload.mockClear();
     vi.spyOn(window.location, "reload").mockImplementation(reload);
   });
@@ -70,6 +76,20 @@ describe("useReloadOnServerUpdate", () => {
     start("2.11.1.post1");
     scope.stop();
     connect("2.11.1.post2");
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("reloads when the screen comes back after an update took it down", () => {
+    start("2.11.1.post1");
+    scope.stop();
+    start("2.11.1.post2");
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("stays put when the screen comes back on the same version", () => {
+    start("2.11.1.post1");
+    scope.stop();
+    start("2.11.1.post1");
     expect(reload).not.toHaveBeenCalled();
   });
 });

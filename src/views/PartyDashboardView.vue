@@ -429,7 +429,15 @@ useReloadOnServerUpdate();
 let unmounted = false;
 
 const refreshPartyPlayer = async () => {
-  const partyPlayerId = await api.sendCommand<string | null>("party/player");
+  let partyPlayerId: string | null;
+  try {
+    partyPlayerId = await api.sendCommand<string | null>("party/player");
+  } catch (error) {
+    // The party plugin loads a few seconds after the server starts accepting
+    // connections; PROVIDERS_UPDATED brings us back here once it has.
+    console.error("Failed to fetch party player:", error);
+    return;
+  }
   // Leaving the view mid-request would otherwise hand the whole app the party
   // player, over whatever the next route picked.
   if (unmounted) return;
@@ -898,38 +906,8 @@ onMounted(async () => {
   // already removed it.
   document.addEventListener("visibilitychange", handleVisibilityChange);
 
-  // Request wake lock to keep screen on
-  await requestWakeLock();
-
-  // Set active player from party config (needed when opened in a new tab
-  // where the Default layout's player selection logic doesn't run)
-  await refreshPartyPlayer();
-
-  // Fetch party configuration via shared composable
-  const config = await fetchConfig();
-
-  // Leaving the view while the awaits above are still in flight runs the
-  // unmount hook before anything below has been registered, so bail out
-  // rather than subscribe to events nothing will clean up.
-  if (unmounted) return;
-
-  if (config) {
-    if (config.karaoke_mode !== undefined) {
-      karaokeMode.value = config.karaoke_mode;
-    }
-    if (config.highlight_ahead !== undefined) {
-      highlightAhead.value = config.highlight_ahead;
-    }
-    requestBadgeColor.value = config.request_badge_color ?? "#2196F3";
-    boostBadgeColor.value = config.boost_badge_color ?? "#FF5722";
-    antiBurnIn.value = config.anti_burn_in ?? false;
-  } else {
-    requestBadgeColor.value = "#2196F3";
-    boostBadgeColor.value = "#FF5722";
-  }
-
-  // Initial fetch
-  fetchQueueItems();
+  // Subscribed before the first request as well, so that one failing or being
+  // slow cannot leave the screen without updates.
 
   // Subscribe to queue item updates
   unsubscribers.push(
@@ -954,7 +932,7 @@ onMounted(async () => {
   unsubscribers.push(
     api.subscribe(EventType.PROVIDERS_UPDATED, async () => {
       await refreshPartyPlayer();
-      fetchQueueItems(true);
+      if (!unmounted) fetchQueueItems(true);
     }),
   );
 
@@ -965,11 +943,43 @@ onMounted(async () => {
         const updatedQueue = api.queues[evt.object_id as string];
         if (updatedQueue?.state === PlaybackState.PLAYING) {
           await refreshPartyPlayer();
-          fetchQueueItems(true);
+          if (!unmounted) fetchQueueItems(true);
         }
       }
     }),
   );
+
+  // Request wake lock to keep screen on
+  await requestWakeLock();
+
+  // Set active player from party config (needed when opened in a new tab
+  // where the Default layout's player selection logic doesn't run)
+  await refreshPartyPlayer();
+
+  // Fetch party configuration via shared composable
+  const config = await fetchConfig();
+
+  // Leaving the view while the awaits above are still in flight runs the
+  // unmount hook first, so there is nothing left to set up.
+  if (unmounted) return;
+
+  if (config) {
+    if (config.karaoke_mode !== undefined) {
+      karaokeMode.value = config.karaoke_mode;
+    }
+    if (config.highlight_ahead !== undefined) {
+      highlightAhead.value = config.highlight_ahead;
+    }
+    requestBadgeColor.value = config.request_badge_color ?? "#2196F3";
+    boostBadgeColor.value = config.boost_badge_color ?? "#FF5722";
+    antiBurnIn.value = config.anti_burn_in ?? false;
+  } else {
+    requestBadgeColor.value = "#2196F3";
+    boostBadgeColor.value = "#FF5722";
+  }
+
+  // Initial fetch
+  fetchQueueItems();
 });
 
 // Cleanup when leaving the party view
