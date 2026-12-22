@@ -2,7 +2,9 @@ import CustomizeHost from "@/components/ai-radio/CustomizeHost.vue";
 import { useHosts } from "@/composables/ai-radio/useHosts";
 import { compileHost, GENERIC_SEGMENT_TEMPLATES } from "@/helpers/ai_radio";
 import type { HostDraft } from "@/helpers/ai_radio";
+import api from "@/plugins/api";
 import type { AIRadioHost } from "@/plugins/api/interfaces";
+import { store } from "@/plugins/store";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +21,7 @@ vi.mock("@/plugins/api", () => ({
   default: {
     // useHosts derives ai_radio availability from the provider list.
     providers: {},
+    players: {},
     sendCommand,
     state: { value: "initialized" },
   },
@@ -208,5 +211,99 @@ describe("CustomizeHost save", () => {
       expect(listIndex).toBeGreaterThan(saveIndex);
     }
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("CustomizeHost try it", () => {
+  const tryButton = (wrapper: VueWrapper) =>
+    wrapper.findAll("button").find((button) => button.text() === "Try it")!;
+
+  const previewArgs = () =>
+    sendCommand.mock.calls.find(
+      ([command]) => command === "ai_radio/hosts/preview",
+    )?.[1];
+
+  function selectPlayer() {
+    api.players = {
+      kitchen: {
+        player_id: "kitchen",
+        name: "Kitchen",
+        type: "player",
+        group_members: [],
+        output_protocols: [],
+      },
+    } as never;
+    store.activePlayerId = "kitchen";
+  }
+
+  afterEach(() => {
+    store.activePlayerId = undefined;
+    api.players = {};
+  });
+
+  it("needs a selected player", async () => {
+    const wrapper = await mountEditor();
+
+    expect(tryButton(wrapper).attributes("disabled")).toBeDefined();
+    expect(tryButton(wrapper).attributes("title")).toBe(
+      "Select a player first",
+    );
+  });
+
+  it("speaks the unsaved host on the selected player and shows the text", async () => {
+    selectPlayer();
+    sendCommand.mockImplementation(async (command) =>
+      command === "ai_radio/hosts/preview"
+        ? { section: "Transition", text: "Here comes a good one." }
+        : [],
+    );
+    const wrapper = await mountEditor();
+    await wrapper.find("textarea").setValue("Talk like a pirate.");
+
+    await tryButton(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(previewArgs()).toMatchObject({
+      player_id: "kitchen",
+      section_id: undefined,
+      host: { instructions: "Talk like a pirate." },
+    });
+    expect(wrapper.find("[role=status]").text()).toContain(
+      "Here comes a good one.",
+    );
+    expect(aiRadioCommands()).not.toContain("ai_radio/hosts/save");
+    expect(aiRadioCommands()).not.toContain("ai_radio/sections/save");
+  });
+
+  it("tries the segment that was picked", async () => {
+    selectPlayer();
+    const wrapper = await mountEditor();
+
+    await wrapper
+      .findAll("button[aria-label='Try this segment']")[1]
+      .trigger("click");
+    await flushPromises();
+
+    const { sections, section_id } = previewArgs() as {
+      sections: { id: string }[];
+      section_id: string;
+    };
+    expect(section_id).toBe(sections[1].id);
+  });
+
+  it("reports a failed preview and can be tried again", async () => {
+    const { toast } = await import("vue-sonner");
+    selectPlayer();
+    sendCommand.mockImplementation(async (command) => {
+      if (command === "ai_radio/hosts/preview") throw new Error("no credits");
+      return [];
+    });
+    const wrapper = await mountEditor();
+
+    await tryButton(wrapper).trigger("click");
+    await flushPromises();
+
+    expect(toast.error).toHaveBeenCalledWith("no credits");
+    expect(tryButton(wrapper).attributes("disabled")).toBeUndefined();
   });
 });

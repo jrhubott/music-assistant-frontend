@@ -80,6 +80,17 @@
         variant="ghost-icon"
         size="icon-sm"
         class="shrink-0"
+        :disabled="!canTry"
+        :aria-label="$t('providers.ai_radio.customize.try_segment')"
+        :title="$t('providers.ai_radio.customize.try_segment')"
+        @click="emit('try')"
+      >
+        <Play class="h-4 w-4" />
+      </Button>
+      <Button
+        variant="ghost-icon"
+        size="icon-sm"
+        class="shrink-0"
         :aria-label="expanded ? $t('show_less') : $t('show_more')"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
@@ -211,7 +222,7 @@ import {
 import { copyToClipboard } from "@/helpers/utils";
 import type { AIRadioWebSearchMode } from "@/plugins/api/interfaces";
 import { $t } from "@/plugins/i18n";
-import { Check, ChevronDown, ChevronUp, Copy, Trash2 } from "@lucide/vue";
+import { Check, ChevronDown, ChevronUp, Copy, Play, Trash2 } from "@lucide/vue";
 import { computed, onUnmounted, ref } from "vue";
 import { toast } from "vue-sonner";
 
@@ -227,12 +238,14 @@ const props = defineProps<{
   segment: ShowSegment;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  canTry: boolean;
 }>();
 
 const emit = defineEmits<{
   update: [segment: ShowSegment];
   "move-up": [];
   "move-down": [];
+  try: [];
   remove: [];
 }>();
 

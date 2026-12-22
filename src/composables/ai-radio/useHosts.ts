@@ -89,6 +89,30 @@ async function saveHost(host: AIRadioHost): Promise<AIRadioHost> {
   }
 }
 
+/** What the host said in a preview, and in which segment. */
+export interface AIRadioHostPreview {
+  section: string;
+  text: string;
+}
+
+/**
+ * Lets a host that isn't saved speak a sample break on a player. Resolves once
+ * the break has played.
+ */
+async function previewHost(
+  host: AIRadioHost,
+  sections: AIRadioSection[],
+  playerId: string,
+  sectionId?: string,
+): Promise<AIRadioHostPreview> {
+  return api.sendCommand<AIRadioHostPreview>("ai_radio/hosts/preview", {
+    host,
+    sections,
+    player_id: playerId,
+    section_id: sectionId,
+  });
+}
+
 async function deleteHost(hostId: string): Promise<void> {
   deletingHostId.value = hostId;
   try {
@@ -172,6 +196,7 @@ export function useHosts() {
     getHost,
     saveSections,
     saveHost,
+    previewHost,
     deleteHost,
     loadHostTemplate,
     loadTtsEngines,
