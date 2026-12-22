@@ -47,12 +47,16 @@
     >
       <!-- Topbar -->
       <div
-        class="absolute top-0 left-0 right-0 z-10 flex items-center justify-between px-4 py-2"
+        data-testid="party-topbar"
+        :class="[
+          'absolute top-0 left-0 right-0 z-10 flex items-center justify-between gap-3 px-4 py-2',
+          { 'flex-row-reverse': swapped },
+        ]"
         style="background: transparent"
       >
-        <!-- Left: party name -->
+        <!-- Party name: left, or right while the anti burn-in swap is on -->
         <span
-          class="font-semibold select-none truncate min-w-0 mr-3"
+          class="font-semibold select-none truncate min-w-0"
           :style="{
             color: chromeTextColor,
             fontSize: 'clamp(0.85rem, 1.5vw, 1.5rem)',
@@ -61,7 +65,7 @@
           {{ partyName }}
         </span>
 
-        <!-- Right: controls -->
+        <!-- Controls: opposite the party name -->
         <div class="flex items-center gap-2 shrink-0">
           <!-- Guest access badge sits ahead of the icon cluster -->
           <template v-if="!isFullscreen">
@@ -376,6 +380,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLyricsElapsedTime } from "@/composables/lyrics/useLyricsElapsedTime";
 import { usePartyConfig } from "@/composables/usePartyConfig";
+import { useReloadOnServerUpdate } from "@/composables/useReloadOnServerUpdate";
 import { useVisualizer } from "@/composables/visualizer/useVisualizer";
 import { partyTips } from "@/helpers/party_tips";
 import {
@@ -413,6 +418,7 @@ import { useRouter } from "vue-router";
 
 const router = useRouter();
 const { config: partyConfig, fetchConfig } = usePartyConfig();
+useReloadOnServerUpdate();
 
 // Set by the unmount hook, so the async work below can tell that the view it
 // belongs to is gone before it acts on a result.
