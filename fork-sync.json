@@ -30,7 +30,8 @@
         "feature/rating-buttons",
         "feature/current-item-favorite-lookup",
         "feature/artist-top-tracks-queue",
-        "feature/party-guest-wifi"
+        "feature/party-guest-wifi",
+        "feature/ai-radio-host-preview"
       ],
       "rebase_features": [],
       "test_command": "pnpm install --frozen-lockfile --silent && pnpm test:run && pnpm exec vue-tsc --noEmit"
