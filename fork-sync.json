@@ -31,7 +31,8 @@
         "feature/current-item-favorite-lookup",
         "feature/artist-top-tracks-queue",
         "feature/party-guest-wifi",
-        "feature/ai-radio-host-preview"
+        "feature/ai-radio-host-preview",
+        "feature/settings-disabled-chain"
       ],
       "rebase_features": [],
       "test_command": "pnpm install --frozen-lockfile --silent && pnpm test:run && pnpm exec vue-tsc --noEmit"
