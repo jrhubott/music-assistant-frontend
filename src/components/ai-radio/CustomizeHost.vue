@@ -17,16 +17,6 @@
           {{ draft?.name || $t("providers.ai_radio.hosts.editor.title") }}
         </h1>
       </div>
-      <Button
-        variant="outline"
-        :disabled="!canTry"
-        :title="tryTitle"
-        @click="handleTry()"
-      >
-        <Spinner v-if="trying" class="h-4 w-4" />
-        <Play v-else class="h-4 w-4" />
-        {{ $t("providers.ai_radio.hosts.editor.try") }}
-      </Button>
       <Button :disabled="!draft || saving" @click="handleSave">
         {{
           saving
@@ -51,17 +41,6 @@
     </div>
 
     <template v-else>
-      <p
-        v-if="trying || preview"
-        class="sticky top-2 z-10 whitespace-pre-line rounded-[6px] border bg-card px-4 py-3 text-sm shadow-md"
-        role="status"
-      >
-        <span class="mb-1 block text-xs text-muted-foreground">
-          {{ trying ? tryingLabel : preview?.section }}
-        </span>
-        {{ trying ? "" : preview?.text }}
-      </p>
-
       <Card class="rounded-[6px]">
         <CardHeader>
           <CardTitle>{{
@@ -234,11 +213,9 @@
             :segment="segment"
             :can-move-up="index > 0"
             :can-move-down="index < draft.segments.length - 1"
-            :can-try="canTry"
             @update="(value) => updateSegment(index, value)"
             @move-up="moveSegment(index, -1)"
             @move-down="moveSegment(index, 1)"
-            @try="handleTry(index)"
             @remove="removeSegment(index)"
           />
         </CardContent>
@@ -276,10 +253,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  useHosts,
-  type AIRadioHostPreview,
-} from "@/composables/ai-radio/useHosts";
+import { useHosts } from "@/composables/ai-radio/useHosts";
 import { useShows } from "@/composables/ai-radio/useShows";
 import {
   compileHost,
@@ -295,11 +269,9 @@ import {
   type HostDraft,
   type ShowSegment,
 } from "@/helpers/ai_radio";
-import { getPlayerName } from "@/helpers/players";
 import { eventbus } from "@/plugins/eventbus";
 import { $t, canonicalizeLocale, getLocaleOptions, i18n } from "@/plugins/i18n";
-import { store } from "@/plugins/store";
-import { ArrowLeft, Play, Plus, Trash2 } from "@lucide/vue";
+import { ArrowLeft, Plus, Trash2 } from "@lucide/vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRouter } from "vue-router";
 import { toast } from "vue-sonner";
@@ -325,33 +297,17 @@ const {
   loadHosts,
   saveSections,
   saveHost,
-  previewHost,
   loadTtsEngines,
 } = useHosts();
 
 const loading = ref(true);
 const loadError = ref("");
 const saving = ref(false);
-const trying = ref(false);
-const tryingLabel = ref("");
-const preview = ref<AIRadioHostPreview | null>(null);
 const draft = ref<HostDraft | null>(null);
 let originalSnapshot = "";
 
 const dirty = computed(
   () => !!draft.value && JSON.stringify(draft.value) !== originalSnapshot,
-);
-
-const canTry = computed(
-  () => !!draft.value && !!store.activePlayer && !trying.value,
-);
-
-const tryTitle = computed(() =>
-  store.activePlayer
-    ? $t("providers.ai_radio.hosts.editor.try_on", [
-        getPlayerName(store.activePlayer),
-      ])
-    : $t("providers.ai_radio.hosts.editor.try_no_player"),
 );
 
 const voiceSelectValue = computed({
@@ -519,41 +475,6 @@ function validate(host: HostDraft): string | null {
     return $t(`${prefix}.segment_prompt_required`);
   }
   return null;
-}
-
-/**
- * Speaks a sample break with the host as it is on screen, on the selected player.
- *
- * @param index The segment to try; omit to let the server pick one.
- */
-async function handleTry(index?: number) {
-  const player = store.activePlayer;
-  if (!draft.value || !player || trying.value) return;
-  // A host can be tried before it has a name of its own.
-  const named = { ...draft.value, name: draft.value.name.trim() || "Host" };
-  const validationError = validate(named);
-  if (validationError) {
-    toast.error(validationError);
-    return;
-  }
-  trying.value = true;
-  tryingLabel.value = $t("providers.ai_radio.hosts.editor.trying", [
-    getPlayerName(player),
-  ]);
-  preview.value = null;
-  try {
-    const { host, sections: compiledSections } = compileHost(named);
-    preview.value = await previewHost(
-      host,
-      compiledSections,
-      player.player_id,
-      index === undefined ? undefined : compiledSections[index].id,
-    );
-  } catch (error) {
-    toast.error(errorMessage(error));
-  } finally {
-    trying.value = false;
-  }
 }
 
 async function handleSave() {
