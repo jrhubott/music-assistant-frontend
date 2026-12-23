@@ -294,6 +294,14 @@
         <ClockFading v-else-if="playedState === 'in_progress'" />
       </span>
 
+      <!-- play next and add to queue; one button with both on narrow screens -->
+      <span v-if="showPlay && !showCheckboxes" class="listitem-queue-buttons">
+        <QueueActionButtons
+          :item="item"
+          :compact="!getBreakpointValue('bp3')"
+        />
+      </span>
+
       <!-- favorite (heart) icon -->
       <div
         v-if="
@@ -339,6 +347,7 @@ import ArtworkSpinner from "@/components/ArtworkSpinner.vue";
 import FavouriteButton from "@/components/FavoriteButton.vue";
 import ListItem from "@/components/ListItem.vue";
 import NowPlayingBadge from "@/components/NowPlayingBadge.vue";
+import QueueActionButtons from "@/components/QueueActionButtons.vue";
 import { podcastEpisodeNumber } from "@/components/podcast/podcastEpisodeData";
 import { clickPlaysItem } from "@/composables/clickActions";
 import { getEventPosition } from "@/composables/useHoldToOpenMenu";
@@ -732,6 +741,13 @@ const onPlayClick = function (evt: PointerEvent) {
 
 .album-track-row :deep(.v-list-item__content) {
   margin-bottom: 1px;
+}
+
+.listitem-queue-buttons {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: 6px;
 }
 
 .favorite-button-wrapper {
