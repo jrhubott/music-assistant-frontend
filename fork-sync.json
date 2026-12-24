@@ -12,7 +12,8 @@
         "feature/current-item-favorite-lookup",
         "feature/artist-top-tracks-queue",
         "feature/settings-disabled-chain",
-        "feature/provider-account-names"
+        "feature/provider-account-names",
+        "feature/hide-unsupported-banner"
       ],
       "rebase_features": [],
       "test_command": "pnpm install --frozen-lockfile --silent && pnpm test:run && pnpm exec vue-tsc --noEmit"
@@ -26,7 +27,8 @@
         "feature/current-item-favorite-lookup",
         "feature/artist-top-tracks-queue",
         "feature/settings-disabled-chain",
-        "feature/provider-account-names"
+        "feature/provider-account-names",
+        "feature/hide-unsupported-banner"
       ],
       "removed_features": [
         "feature/party-kiosk-link",
