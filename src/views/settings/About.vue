@@ -1,7 +1,6 @@
 <template>
   <div class="flex flex-col gap-6 p-6 max-md:gap-5 max-md:px-3 max-md:py-4">
     <SettingsPageHeader page="about" />
-    <UnsupportedInstallBanner />
     <UnsupportedCpuBanner />
 
     <!-- Server Information -->
@@ -406,7 +405,6 @@
 <script setup lang="ts">
 import openHomeFoundationLogo from "@/assets/open-home-foundation-logo.svg";
 import UnsupportedCpuBanner from "@/components/UnsupportedCpuBanner.vue";
-import UnsupportedInstallBanner from "@/components/UnsupportedInstallBanner.vue";
 import SettingsPageHeader from "@/components/settings/SettingsPageHeader.vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
