@@ -1,7 +1,6 @@
 <template>
   <div class="flex flex-col gap-6 p-6 max-md:gap-5 max-md:px-3 max-md:py-4">
     <SettingsPageHeader page="system" />
-    <UnsupportedInstallBanner />
     <UnsupportedCpuBanner />
     <SettingsTiles :tiles="tiles" test-id-prefix="system" />
   </div>
@@ -13,7 +12,6 @@ import SettingsTiles, {
   type SettingsTile,
 } from "@/components/settings/SettingsTiles.vue";
 import UnsupportedCpuBanner from "@/components/UnsupportedCpuBanner.vue";
-import UnsupportedInstallBanner from "@/components/UnsupportedInstallBanner.vue";
 import { coreModuleName } from "@/helpers/core_modules";
 import { hasProvidersToManage } from "@/helpers/provider_list";
 import { coreOwner, isKnownOwner } from "@/helpers/settings_pages";
