@@ -357,7 +357,6 @@ describe("Diagnostics saving its settings", () => {
           ConfigEntryRow: true,
           ProtocolConfigSection: true,
           SettingsPageHeader: true,
-          UnsupportedInstallBanner: true,
           UnsupportedCpuBanner: true,
         },
       },
