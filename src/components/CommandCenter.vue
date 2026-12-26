@@ -197,7 +197,8 @@
           :key="item.uri"
           v-hold="(evt: Event) => onHold(evt, item)"
           :value="item.uri"
-          class="gap-3 py-2"
+          :data-uri="item.uri"
+          class="group gap-3 py-2"
           @select="onMediaSelect(item)"
           @contextmenu.prevent="onMediaMenu($event, item)"
           @click.capture="swallowClickAfterHold"
@@ -233,10 +234,18 @@
             </span>
           </div>
           <div class="ml-auto flex shrink-0 items-center gap-2.5">
+            <!-- the highlighted row (mouse or keyboard) shows its queue buttons -->
+            <span
+              v-if="!isTouch"
+              class="hidden items-center group-data-[highlighted]:flex"
+            >
+              <QueueActionButtons :item="item" />
+            </span>
             <ProviderIcon
               :domain="getListItemProviderIconDomain(item)"
               :size="18"
             />
+            <QueueActionButtons v-if="isTouch" :item="item" compact />
             <button
               v-if="isTouch && isPlayable(item)"
               type="button"
@@ -367,6 +376,20 @@
         <Kbd>↵</Kbd>
         {{ enterHintLabel }}
       </span>
+      <template v-if="showQueueButtons">
+        <span class="flex items-center gap-1.5">
+          <Kbd>{{ modifierKeys.play }}↵</Kbd>
+          {{ $t("play") }}
+        </span>
+        <span class="flex items-center gap-1.5">
+          <Kbd>⇧↵</Kbd>
+          {{ $t("queue_actions.play_next") }}
+        </span>
+        <span class="flex items-center gap-1.5">
+          <Kbd>{{ modifierKeys.add }}↵</Kbd>
+          {{ $t("queue_actions.add_to_queue") }}
+        </span>
+      </template>
       <span class="flex items-center gap-1.5">
         <Kbd>esc</Kbd>
         {{ $t("close") }}
@@ -388,6 +411,7 @@ import MediaItemThumb from "@/components/MediaItemThumb.vue";
 import PlayerIcon from "@/components/PlayerIcon.vue";
 import PlayerName from "@/components/PlayerName.vue";
 import ProviderIcon from "@/components/ProviderIcon.vue";
+import QueueActionButtons from "@/components/QueueActionButtons.vue";
 import { Button } from "@/components/ui/button";
 import {
   CommandGroup,
@@ -419,6 +443,7 @@ import {
   useLiveSources,
 } from "@/composables/useLiveSources";
 import { useOrderedPlayers } from "@/composables/useOrderedPlayers";
+import { queueMedia, showQueueButtons } from "@/composables/useQueueActions";
 import {
   LIBRARY_SEARCH_TARGET,
   SEARCHABLE_MEDIA_TYPES,
@@ -432,6 +457,7 @@ import {
   isAuthorOrNarrator,
 } from "@/helpers/author_narrator";
 import { isImeComposition } from "@/helpers/keyboard";
+import { QueueAction } from "@/helpers/queue_actions";
 import { matchLiveSources } from "@/helpers/live_sources";
 import {
   handleMenuBtnClick,
@@ -725,6 +751,7 @@ const onEnterKey = function (event: KeyboardEvent) {
   // search button); only the input's own enter drives a search
   const inputEl = filterRef.value?.$el as HTMLElement | undefined;
   if (!inputEl || !inputEl.contains(event.target as Node)) return;
+  if (runModifiedEnter(event)) return;
 
   const touchSheet = store.isTouchscreen && store.mobileLayout;
   const listEl = listRef.value?.$el as HTMLElement | undefined;
@@ -746,6 +773,45 @@ const onEnterKey = function (event: KeyboardEvent) {
   event.preventDefault();
   if (touchSheet) inputEl.blur();
   runSearch();
+};
+
+// the modifier that plays or adds with enter: the Mac's own, else ctrl and alt
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+const modifierKeys = IS_MAC
+  ? { play: "⌘", add: "⌥" }
+  : { play: "Ctrl+", add: "Alt+" };
+
+/**
+ * Enter with a modifier on a highlighted result: play it (⌘ or ctrl), play it
+ * next (shift) or add it to the queue (alt). Next and add keep the dialog open,
+ * so several results can be queued in a row. Says whether it handled the key.
+ */
+const runModifiedEnter = function (event: KeyboardEvent): boolean {
+  let action: QueueAction | undefined;
+  if (event.metaKey || event.ctrlKey) action = QueueAction.PLAY;
+  else if (event.shiftKey) action = QueueAction.NEXT;
+  else if (event.altKey) action = QueueAction.ADD;
+  if (!action || !showQueueButtons.value) return false;
+  const listEl = listRef.value?.$el as HTMLElement | undefined;
+  const row = listEl?.querySelector<HTMLElement>(
+    "[data-highlighted][data-uri]",
+  );
+  const uri = row?.dataset.uri;
+  const item = mediaSections.value
+    .flatMap((section) => section.items)
+    .find((candidate) => candidate.uri === uri);
+  if (!row || !item || !isPlayable(item)) return false;
+  event.stopPropagation();
+  event.preventDefault();
+  recordRecentSearch();
+  if (action === QueueAction.PLAY) {
+    const rect = row.getBoundingClientRect();
+    close();
+    handlePlayBtnClick(item, rect.left, rect.bottom);
+  } else {
+    void queueMedia(item, action);
+  }
+  return true;
 };
 
 // Media types whose items are never collapsed by name: same-named playlists

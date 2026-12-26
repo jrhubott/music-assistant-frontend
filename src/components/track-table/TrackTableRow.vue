@@ -172,6 +172,19 @@
         </template>
       </div>
 
+      <!-- on hover-capable devices the queue buttons show with the row's hover -->
+      <div
+        v-else-if="column === 'queue' || column === 'queueMenu'"
+        class="flex justify-center focus-within:opacity-100 group-hover:opacity-100"
+        :class="{ 'opacity-0': !isTouch }"
+      >
+        <QueueActionButtons
+          v-if="isAvailable"
+          :item="item"
+          :compact="column === 'queueMenu'"
+        />
+      </div>
+
       <div v-else-if="column === 'play'" class="flex justify-center">
         <RowPlayButton
           v-if="showPlay"
@@ -201,6 +214,7 @@
 import FavoriteButton from "@/components/FavoriteButton.vue";
 import MediaItemThumb from "@/components/MediaItemThumb.vue";
 import NowPlayingBadge from "@/components/NowPlayingBadge.vue";
+import QueueActionButtons from "@/components/QueueActionButtons.vue";
 import RowPlayButton from "@/components/RowPlayButton.vue";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
