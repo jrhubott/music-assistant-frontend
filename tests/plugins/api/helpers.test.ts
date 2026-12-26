@@ -32,6 +32,7 @@ import {
   getListItemProviderIconTitle,
   getProviderRootDomain,
   mappedServices,
+  providerAccountLabel,
   isAudioSource,
   isExternalItem,
   isQueueInfiniteStream,
@@ -502,6 +503,42 @@ describe("getListItemProviderIconTitle", () => {
         track({ provider_mappings: [mapping("one", true)] }),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("providerAccountLabel", () => {
+  const account = (name: string, domain = "apple_music") =>
+    providerInstance({ name, domain });
+
+  beforeEach(() => {
+    mocks.getProviderManifest.mockReset();
+    mocks.getProviderManifest.mockReturnValue({ name: "Apple Music" });
+  });
+
+  afterEach(() => {
+    api.providers = {};
+  });
+
+  it("names the account when the service has several", () => {
+    api.providers = {
+      one: account("Anna"),
+      two: account("Apple Music [2]"),
+    };
+    expect(providerAccountLabel("one")).toBe("Apple Music · Anna");
+    expect(providerAccountLabel("two")).toBe("Apple Music [2]");
+  });
+
+  it("names nothing for the only account of a service", () => {
+    api.providers = {
+      one: account("Anna"),
+      other: account("Ben", "spotify"),
+    };
+    expect(providerAccountLabel("one")).toBeUndefined();
+  });
+
+  it("names nothing for a provider that is not loaded", () => {
+    api.providers = { one: account("Anna"), two: account("Ben") };
+    expect(providerAccountLabel("not-shared")).toBeUndefined();
   });
 });
 
