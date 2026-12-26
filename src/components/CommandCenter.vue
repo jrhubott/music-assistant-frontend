@@ -243,6 +243,7 @@
             </span>
             <ProviderIcon
               :domain="getListItemProviderIconDomain(item)"
+              :title="getListItemProviderIconTitle(item)"
               :size="18"
             />
             <QueueActionButtons v-if="isTouch" :item="item" compact />
@@ -466,7 +467,10 @@ import {
 import { getGroupedWithLabel, getPlayerDisplayName } from "@/helpers/players";
 import { getArtistsString } from "@/helpers/utils";
 import { api } from "@/plugins/api";
-import { getListItemProviderIconDomain } from "@/plugins/api/helpers";
+import {
+  getListItemProviderIconDomain,
+  getListItemProviderIconTitle,
+} from "@/plugins/api/helpers";
 import {
   ArtistType,
   MediaType,
