@@ -200,6 +200,12 @@ beforeEach(async () => {
     scopeChecker(BUILTIN_ROLE_SCOPES.user),
   );
   getCurrentlyPlayingTrack.mockResolvedValue(null);
+  // the server agrees with the state the playing item holds
+  vi.mocked(api.getLibraryItem).mockImplementation(async () =>
+    mockStore.curQueueItem?.media_item
+      ? (mockStore.curQueueItem.media_item as Track)
+      : null,
+  );
   // these tests are about the heart menu, which is no longer the default
   mockStore.currentUser = user({
     preferences: { [RATING_CONTROLS_PREFERENCE]: RatingControls.HEART_MENU },
