@@ -281,6 +281,7 @@
       <provider-icon
         v-if="getBreakpointValue('bp2') && showProvider"
         :domain="getListItemProviderIconDomain(item)"
+        :title="getListItemProviderIconTitle(item)"
         :size="24"
         class="mx-[10px]"
       />
@@ -391,6 +392,7 @@ import {
   truncateString,
 } from "@/helpers/utils";
 import {
+  getListItemProviderIconTitle,
   getListItemProviderIconDomain,
   isAudioSource,
   isExternalItem,
