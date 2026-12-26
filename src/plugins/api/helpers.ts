@@ -253,6 +253,29 @@ export function providerAccountsTitle(
 }
 
 /**
+ * The account a provider instance stands for, e.g. "Apple Music · Anna".
+ *
+ * Undefined unless the user has more than one account of the service, since
+ * the service's icon already tells a single account.
+ *
+ * @param instanceId - Instance id of the provider.
+ */
+export function providerAccountLabel(instanceId: string): string | undefined {
+  const provider = api.providers[instanceId];
+  if (!provider) return undefined;
+  const accounts = Object.values(api.providers).filter(
+    ({ domain }) => domain === provider.domain,
+  );
+  if (accounts.length < 2) return undefined;
+  const service =
+    api.getProviderManifest(provider.domain)?.name ?? provider.domain;
+  // an unnamed account is called after its service already, e.g. "Spotify [2]"
+  return provider.name.startsWith(service)
+    ? provider.name
+    : `${service} · ${provider.name}`;
+}
+
+/**
  * Tooltip for the icon of getListItemProviderIconDomain, undefined for the
  * library badge, which has a title of its own.
  */
