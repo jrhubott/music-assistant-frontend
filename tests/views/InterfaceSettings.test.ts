@@ -212,10 +212,17 @@ describe("InterfaceSettings", () => {
     const entries = entriesOf(mountSettings("tap_and_play"));
     const keys = entries.map(({ key }) => key);
 
-    expect(keys).toEqual(CLICK_ACTION_KEYS);
+    expect(keys).toEqual([
+      ...CLICK_ACTION_KEYS,
+      "show_queue_buttons",
+      "main_play_button",
+    ]);
     expect(keys.filter((key) => DEVICE_SETTING_KEYS.has(key))).toEqual([]);
-    // a single section, which the form leaves unheaded as the page names it
-    expect(new Set(entries.map(({ category }) => category)).size).toBe(1);
+    // what clicking does, then the queue buttons
+    expect([...new Set(entries.map(({ category }) => category))]).toEqual([
+      "tap",
+      "queue_buttons",
+    ]);
   });
 
   it("holds the dashboard switches, with the waveform on and the visualizers off until set", () => {
@@ -500,7 +507,9 @@ describe("InterfaceSettings", () => {
   );
 
   it("offers what clicking an item does as buttons, opening or playing it as built in", () => {
-    const entries = entriesOf(mountSettings("tap_and_play"));
+    const entries = entriesOf(mountSettings("tap_and_play")).filter(
+      ({ category }) => category === "tap",
+    );
 
     expect(
       entries.map(({ key, default_value, value }) => [
@@ -567,5 +576,39 @@ describe("InterfaceSettings", () => {
 
     wrapper.unmount();
     expect(pageMenu.value).toEqual([]);
+  });
+});
+
+describe("queue button settings", () => {
+  it("shows the queue buttons and remembers the last pick until changed", () => {
+    const entries = entriesOf(mountSettings("tap_and_play"));
+    const show = entries.find(({ key }) => key === "show_queue_buttons");
+    const main = entries.find(({ key }) => key === "main_play_button");
+
+    expect(show?.type).toBe(ConfigEntryType.BOOLEAN);
+    expect(show?.default_value).toBe(true);
+    expect(main?.value).toBe("remember");
+    expect(main?.options.map(({ value }) => value)).toEqual([
+      "remember",
+      "play",
+      "next",
+      "add",
+    ]);
+  });
+
+  it("shows the choices the user made", () => {
+    storeMock.currentUser.preferences = {
+      show_queue_buttons: false,
+      main_play_button: "add",
+    };
+
+    const entries = entriesOf(mountSettings("tap_and_play"));
+
+    expect(entries.find(({ key }) => key === "show_queue_buttons")?.value).toBe(
+      false,
+    );
+    expect(entries.find(({ key }) => key === "main_play_button")?.value).toBe(
+      "add",
+    );
   });
 });
