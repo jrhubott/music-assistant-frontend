@@ -96,6 +96,27 @@ describe("isEntryDisabled", () => {
     expect(isEntryDisabled(target, [entry({ value: "ha" })])).toBe(false);
   });
 
+  it("disables an entry whose dependency is itself disabled", () => {
+    const gate = (value: boolean) =>
+      entry({ key: "override", type: ConfigEntryType.BOOLEAN, value });
+    const middle = entry({
+      value: "ha",
+      depends_on: "override",
+      depends_on_value_not: true,
+    });
+    const target = dependentEntry({ depends_on_value: "ha" });
+
+    expect(isEntryDisabled(target, [gate(false), middle, target])).toBe(false);
+    expect(isEntryDisabled(target, [gate(true), middle, target])).toBe(true);
+  });
+
+  it("does not hang on entries that depend on each other", () => {
+    const first = entry({ value: "ha", depends_on: "engine_option" });
+    const second = dependentEntry({ value: "on" });
+
+    expect(isEntryDisabled(first, [first, second])).toBe(false);
+  });
+
   // the server may type a value differently than the entry declares its bound,
   // so both bounds compare loosely
   it("compares the bounds loosely across types", () => {

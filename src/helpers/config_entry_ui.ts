@@ -98,7 +98,7 @@ type ValidationFields = DependencyFields &
 
 /**
  * Whether `entry` should be disabled because its `depends_on` dependency is unmet
- * within `entries`.
+ * within `entries`, or because that dependency is itself disabled.
  *
  * `depends_on_value` requires the dependency to hold that value and
  * `depends_on_value_not` requires it not to; with neither, any truthy dependency
@@ -109,18 +109,29 @@ export const isEntryDisabled = (
   entry: DependencyFields,
   entries: readonly DependencyFields[],
 ): boolean => {
-  if (isNullOrUndefined(entry.depends_on)) return false;
-  const dependency = entries.find((e) => e.key === entry.depends_on);
-  // a key that resolves to nothing stays gated, so a typo cannot silently open the gate
-  if (!dependency) return true;
-  const dependencyValue = dependency.value;
+  const visited = new Set<string>();
+  let current = entry;
+  while (!isNullOrUndefined(current.depends_on) && !visited.has(current.key)) {
+    visited.add(current.key);
+    const dependency = entries.find((e) => e.key === current.depends_on);
+    // a key that resolves to nothing stays gated, so a typo cannot silently open the gate
+    if (!dependency || !isDependencyMet(current, dependency.value)) return true;
+    current = dependency;
+  }
+  return false;
+};
+
+const isDependencyMet = (
+  entry: DependencyFields,
+  dependencyValue: DependencyFields["value"],
+): boolean => {
   if (!isNullOrUndefined(entry.depends_on_value)) {
-    return dependencyValue != entry.depends_on_value;
+    return dependencyValue == entry.depends_on_value;
   }
   if (!isNullOrUndefined(entry.depends_on_value_not)) {
-    return dependencyValue == entry.depends_on_value_not;
+    return dependencyValue != entry.depends_on_value_not;
   }
-  return !dependencyValue;
+  return !!dependencyValue;
 };
 
 /**
