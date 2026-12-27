@@ -567,7 +567,14 @@ describe("PlayerVolume group popout", () => {
   });
 
   async function openPopout(wrapper: ReturnType<typeof mountPopoutVolume>) {
-    await wrapper.find(".player-volume-container").trigger("click");
+    const slider = wrapper.find(".player-volume-container");
+    if (store.mobileLayout) {
+      slider.element.dispatchEvent(touchEvent("touchstart", 150, 100));
+      slider.element.dispatchEvent(touchEvent("touchend", 150, 100));
+      await nextTick();
+    } else {
+      await slider.trigger("click");
+    }
     return document.body.querySelector<HTMLElement>(".group-popout")!;
   }
 
