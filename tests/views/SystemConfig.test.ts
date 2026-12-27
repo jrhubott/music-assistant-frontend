@@ -249,7 +249,6 @@ async function mountPage() {
     global: {
       stubs: {
         RouterLink: RouterLinkStub,
-        UnsupportedInstallBanner: true,
         UnsupportedCpuBanner: true,
       },
     },
