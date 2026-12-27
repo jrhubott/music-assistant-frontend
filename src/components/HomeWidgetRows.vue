@@ -184,7 +184,7 @@
             :title="row.folder.name"
             :view-all-to="rowViewAllTo(row)"
             :view-all-source="rowViewAllSource(row.folder)"
-            :subtitle="row.folder.subtitle"
+            :subtitle="folderSubtitle(row.folder)"
             :provider="folderProvider(row.folder)"
             :dimmed="editMode && row.hidden"
             :tiles-per-view="tilesPerView"
@@ -448,6 +448,7 @@ import { useOrderedPlayers } from "@/composables/useOrderedPlayers";
 import { returnedByHistory } from "@/helpers/navigation";
 import { panelViewItemResponsive } from "@/helpers/utils";
 import api from "@/plugins/api";
+import { providerAccountLabel } from "@/plugins/api/helpers";
 import { ACTIVE_DOT_CLASS } from "@/constants";
 import {
   EventType,
@@ -564,6 +565,13 @@ const folderProvider = (folder: RecommendationFolder): string =>
   api.getProviderManifest(folder.provider)?.builtin
     ? ""
     : folder.provider || "";
+
+// Two accounts of one service send rows of the same name, so the subtitle
+// names the account.
+const folderSubtitle = (folder: RecommendationFolder): string =>
+  [providerAccountLabel(folder.provider), folder.subtitle]
+    .filter(Boolean)
+    .join(" · ");
 
 // Provider instances a user may filter recommendation rows by -- the loaded
 // music providers, which the server limits to the sources the user may use.

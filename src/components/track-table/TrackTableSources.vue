@@ -1,10 +1,11 @@
 <template>
   <div class="flex items-center gap-1.5">
-    <!-- each icon names its service in its title -->
+    <!-- each icon names its service and accounts in its title -->
     <ProviderIcon
       v-for="service in shown"
       :key="service.domain"
       :domain="service.domain"
+      :title="providerAccountsTitle(service.domain, mappings)"
       :size="ICON_SIZE"
       class="shrink-0"
     />
@@ -21,7 +22,7 @@
 
 <script setup lang="ts">
 import ProviderIcon from "@/components/ProviderIcon.vue";
-import { mappedServices } from "@/plugins/api/helpers";
+import { mappedServices, providerAccountsTitle } from "@/plugins/api/helpers";
 import type { ProviderMapping } from "@/plugins/api/interfaces";
 import { computed } from "vue";
 

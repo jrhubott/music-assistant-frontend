@@ -22,7 +22,7 @@ vi.mock("@/plugins/api", () => {
 vi.mock("@/components/ProviderIcon.vue", () => ({
   default: {
     name: "ProviderIcon",
-    props: { domain: String, size: Number },
+    props: { domain: String, size: Number, title: String },
     template: '<i class="provider-icon-stub" :data-domain="domain" />',
   },
 }));
