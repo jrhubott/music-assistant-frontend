@@ -13,6 +13,11 @@ import {
 import { authManager } from "@/plugins/auth";
 import { eventbus } from "@/plugins/eventbus";
 import { store } from "@/plugins/store";
+import {
+  RATING_CONTROLS_PREFERENCE,
+  RatingControls,
+  SKIP_ON_DISLIKE_PREFERENCE,
+} from "@/helpers/rating_controls";
 import { dropdownMenuStubs } from "../fixtures/dropdownMenu";
 import { artist } from "../fixtures/artist";
 import { queueItem } from "../fixtures/queueItem";
@@ -43,6 +48,7 @@ vi.mock("@/plugins/api", () => {
     setFavorite: vi.fn(),
     getLibraryItem: vi.fn(),
     getCurrentlyPlayingTrack: vi.fn(),
+    playerCommandNext: vi.fn(),
     subscribe: vi.fn((type: string, handler: (evt: EventMessage) => void) => {
       if (type === "favorite_updated") favoriteHandlers.push(handler);
       return () => {};
@@ -77,6 +83,7 @@ const addItemToFavorites = vi.mocked(api.addItemToFavorites);
 const removeItemFromFavorites = vi.mocked(api.removeItemFromFavorites);
 const setFavorite = vi.mocked(api.setFavorite);
 const getCurrentlyPlayingTrack = vi.mocked(api.getCurrentlyPlayingTrack);
+const playerCommandNext = vi.mocked(api.playerCommandNext);
 
 vi.mock("@/plugins/store", async () => {
   const { reactive } = await vi.importActual<typeof import("vue")>("vue");
@@ -193,9 +200,102 @@ beforeEach(async () => {
     scopeChecker(BUILTIN_ROLE_SCOPES.user),
   );
   getCurrentlyPlayingTrack.mockResolvedValue(null);
-  mockStore.currentUser = user();
+  // these tests are about the heart menu, which is no longer the default
+  mockStore.currentUser = user({
+    preferences: { [RATING_CONTROLS_PREFERENCE]: RatingControls.HEART_MENU },
+  });
   mockStore.activePlayer = undefined;
   await setPlaying(track());
+});
+
+describe("FavoriteMenuBtn rating controls", () => {
+  it.each([
+    { preferences: {}, thumbs: true },
+    { preferences: { [RATING_CONTROLS_PREFERENCE]: null }, thumbs: true },
+    {
+      preferences: { [RATING_CONTROLS_PREFERENCE]: RatingControls.THUMBS },
+      thumbs: true,
+    },
+    {
+      preferences: { [RATING_CONTROLS_PREFERENCE]: RatingControls.HEART_MENU },
+      thumbs: false,
+    },
+  ])(
+    "shows the thumbs $thumbs for preferences $preferences",
+    ({ preferences, thumbs }) => {
+      mockStore.currentUser = user({ preferences });
+
+      const wrapper = mountButton();
+
+      expect(wrapper.find("svg.lucide-thumbs-up").exists()).toBe(thumbs);
+      expect(wrapper.find("svg.lucide-heart").exists()).toBe(!thumbs);
+    },
+  );
+});
+
+describe("FavoriteMenuBtn thumbs down", () => {
+  const THUMBS_DOWN = "button[aria-label='favorites_dislike']";
+  const LIT_THUMBS_DOWN = "button[aria-label='favorites_dislike_remove']";
+
+  async function useThumbs(preferences: Record<string, unknown> = {}) {
+    mockStore.currentUser = user({
+      preferences: {
+        [RATING_CONTROLS_PREFERENCE]: RatingControls.THUMBS,
+        ...preferences,
+      },
+    });
+    mockStore.activePlayer = {
+      player_id: "player-1",
+      current_media: null,
+    };
+  }
+
+  it("skips the song it dislikes by default", async () => {
+    await useThumbs();
+    await setPlaying(track({ item_id: "skip-1", favorite: null }));
+    const wrapper = mountButton();
+
+    await wrapper.get(THUMBS_DOWN).trigger("click");
+    await flushPromises();
+
+    expect(setFavorite).toHaveBeenCalled();
+    expect(playerCommandNext).toHaveBeenCalledWith("player-1");
+  });
+
+  it("does not skip when the user turned it off", async () => {
+    await useThumbs({ [SKIP_ON_DISLIKE_PREFERENCE]: false });
+    await setPlaying(track({ item_id: "skip-2", favorite: null }));
+    const wrapper = mountButton();
+
+    await wrapper.get(THUMBS_DOWN).trigger("click");
+    await flushPromises();
+
+    expect(setFavorite).toHaveBeenCalled();
+    expect(playerCommandNext).not.toHaveBeenCalled();
+  });
+
+  it("does not skip when a lit thumbs down removes the dislike", async () => {
+    await useThumbs();
+    await setPlaying(track({ item_id: "skip-3", favorite: false }));
+    const wrapper = mountButton();
+
+    await wrapper.get(LIT_THUMBS_DOWN).trigger("click");
+    await flushPromises();
+
+    expect(playerCommandNext).not.toHaveBeenCalled();
+  });
+
+  it("does not skip when the server refuses the dislike", async () => {
+    await useThumbs();
+    setFavorite.mockRejectedValueOnce(new Error("refused"));
+    await setPlaying(track({ item_id: "skip-4", favorite: null }));
+    const wrapper = mountButton();
+
+    await wrapper.get(THUMBS_DOWN).trigger("click");
+    await flushPromises();
+
+    expect(playerCommandNext).not.toHaveBeenCalled();
+  });
 });
 
 describe("FavoriteMenuBtn", () => {
