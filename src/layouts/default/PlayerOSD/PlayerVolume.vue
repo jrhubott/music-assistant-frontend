@@ -88,6 +88,7 @@
         expandable: expandOnTouch,
         expanded: showStepButtons,
         'relative-mode': isRelativeMode,
+        'bar-mode': isBar,
         'pointer-hover': isPointerHovering,
       }"
       :style="{ width: width }"
@@ -128,7 +129,7 @@
           <component :is="volumeIconComponent" :size="iconSize" />
         </button>
         <button
-          v-if="expandOnTouch"
+          v-if="expandOnTouch && !isBar"
           type="button"
           class="volume-step-btn volume-slot-item"
           :class="{ 'is-hidden': !showStepButtons }"
@@ -140,7 +141,14 @@
         </button>
       </div>
 
+      <VolumeBar
+        v-if="isBar"
+        :level="displayValue"
+        :disabled="isSliderDisabled"
+        @step="onBarStep"
+      />
       <Slider
+        v-else
         :model-value="[displayValue]"
         :disabled="isSliderDisabled"
         :min="0"
@@ -153,7 +161,7 @@
 
       <!-- Volume level display -->
       <div
-        v-if="showVolumeLevel || expandOnTouch"
+        v-if="!isBar && (showVolumeLevel || expandOnTouch)"
         class="volume-append"
         @touchstart.stop
         @touchmove.stop
@@ -201,6 +209,7 @@ import {
 import { store } from "@/plugins/store";
 import { Minus, Plus } from "@lucide/vue";
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
+import VolumeBar from "./VolumeBar.vue";
 
 export interface Props {
   /** The player to control — component handles all volume logic internally */
@@ -252,7 +261,13 @@ const volumeSliderMode = getPreference<string>(
   "volume_slider_mode",
   "absolute",
 );
-const isRelativeMode = computed(() => volumeSliderMode.value === "relative");
+// The thick bar of the mobile layout, with step buttons that always show
+const isBar = computed(() => store.mobileLayout);
+
+// The bar has no thumb to aim for, so it never jumps to the finger
+const isRelativeMode = computed(
+  () => isBar.value || volumeSliderMode.value === "relative",
+);
 
 const hapticsEnabled = getPreference<boolean>("volume_haptics", true);
 
@@ -579,8 +594,11 @@ onUnmounted(() => {
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
 
-const roundToStep = (value: number) =>
-  Math.round(value / props.step) * props.step;
+const roundToStep = (value: number) => {
+  // the bar is there to land on an exact volume
+  const step = isBar.value ? 1 : props.step;
+  return Math.round(value / step) * step;
+};
 
 // --- Drag helpers ---
 
@@ -674,6 +692,19 @@ const volumeDown = () => {
   }
 };
 
+// Steps from the volume on screen rather than the last one the server
+// confirmed, so quick taps and a held button add up
+const onBarStep = (delta: number) => {
+  if (isSliderDisabled.value) return;
+  const newValue = clamp(Math.round(displayValue.value) + delta, 0, 100);
+  if (newValue === displayValue.value) return;
+  if (!isDragging.value) startDragging();
+  displayValue.value = newValue;
+  vibrate(5);
+  sendVolumeLive(newValue);
+  stopDragging();
+};
+
 const onMuteToggle = () => {
   if (muteDisabled.value) return;
   if (useGroupVolume.value) {
@@ -698,7 +729,11 @@ const BUBBLE_GAP = 10;
 // The step buttons take over the mute and level slots, so a slider that cannot
 // be dragged keeps the mute button the user needs to get out of that state
 const showStepButtons = computed(
-  () => props.expandOnTouch && !isSliderDisabled.value && isExpanded.value,
+  () =>
+    props.expandOnTouch &&
+    !isBar.value &&
+    !isSliderDisabled.value &&
+    isExpanded.value,
 );
 
 // Only the touch handlers reach this: a pointer hits the resting rail
@@ -930,7 +965,7 @@ const onTouchEnd = (event: TouchEvent) => {
       }
       displayValue.value = touchStartValue.value;
       handleGroupTap();
-    } else if (!isSliderDisabled.value) {
+    } else if (!isSliderDisabled.value && !isBar.value) {
       // Single player: tap before/after handle for volume up/down
       const touch = event.changedTouches[0];
       const thumbCenter = touchStartThumbCenter.value ?? getThumbCenter();
@@ -1271,6 +1306,13 @@ watch(
 
 .volume-prepend {
   margin-right: 4px;
+}
+
+/* the mute button gets a full-size tap target beside the bar */
+.player-volume-container.bar-mode .volume-prepend,
+.player-volume-container.bar-mode .volume-icon-btn {
+  width: 40px;
+  height: 44px;
 }
 
 .volume-icon-btn {
