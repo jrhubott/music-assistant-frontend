@@ -37,6 +37,11 @@ vi.mock("@/plugins/breakpoint", () => ({ isPhoneSizedScreen: () => false }));
 
 vi.mock("@/plugins/i18n", () => ({ $t: (key: string) => key }));
 
+const { mockShowPlayMenu } = vi.hoisted(() => ({ mockShowPlayMenu: vi.fn() }));
+vi.mock("@/layouts/default/ItemContextMenu.vue", () => ({
+  showPlayMenuForMediaItem: mockShowPlayMenu,
+}));
+
 const topTrack = track({
   item_id: "musicbrainz_recordingid:rec-1",
   provider: "external",
@@ -46,9 +51,9 @@ const topTrack = track({
 // a track whose music service is gone
 const unavailableTrack = track({ item_id: "2", provider: "spotify" });
 
-function mountRow(tracks: Track[]) {
+function mountRow(tracks: Track[], ranked = false) {
   return mount(ArtistTopTracksRow, {
-    props: { artist: artist(), tracks },
+    props: { artist: artist(), tracks, ranked },
     global: {
       directives: { hold: () => undefined },
       mocks: { $t: (key: string) => key },
@@ -106,5 +111,41 @@ describe("ArtistTopTracksRow for a track that is not in the library", () => {
     expect(
       wrapper.getComponent({ name: "MediaItemThumb" }).classes(),
     ).not.toContain("grayscale");
+  });
+});
+
+describe("ArtistTopTracksRow queue button", () => {
+  const playable = (itemId: string) =>
+    track({ item_id: itemId, provider: "external", provider_mappings: [] });
+
+  it("opens the play menu for every playable top track, in rank order", async () => {
+    // more than the row shows, so the button covers tracks out of sight
+    const ranked = Array.from({ length: 12 }, (_, i) => playable(`rec-${i}`));
+    const wrapper = mountRow([...ranked, unavailableTrack], true);
+
+    await wrapper
+      .getComponent({ name: "ArtistTopTracksQueueButton" })
+      .trigger("click");
+
+    const [queued] = mockShowPlayMenu.mock.lastCall!;
+    expect((queued as Track[]).map((t) => t.item_id)).toEqual(
+      ranked.map((t) => t.item_id),
+    );
+  });
+
+  it("is hidden when the row shows the newest-tracks fallback", () => {
+    const wrapper = mountRow([playable("rec-1")], false);
+
+    expect(
+      wrapper.findComponent({ name: "ArtistTopTracksQueueButton" }).exists(),
+    ).toBe(false);
+  });
+
+  it("is hidden when no top track can be played", () => {
+    const wrapper = mountRow([unavailableTrack], true);
+
+    expect(
+      wrapper.findComponent({ name: "ArtistTopTracksQueueButton" }).exists(),
+    ).toBe(false);
   });
 });

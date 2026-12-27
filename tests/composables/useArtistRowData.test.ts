@@ -276,6 +276,17 @@ describe("useArtistRowData", () => {
 
     expect(mockLoadArtistTopTracks).toHaveBeenCalledTimes(1);
     expect(itemIds(page.topTracksItems.value)).toEqual(["newer", "older"]);
+    // the fallback lists every track, so it is not a ranking to queue whole
+    expect(page.topTracksRanked.value).toBe(false);
+  });
+
+  it("marks the top tracks a source supplies as ranked", async () => {
+    const page = setupRowData({ rows: ["top_tracks"] });
+    mockLoadArtistTopTracks.mockResolvedValue([track({ item_id: "hit" })]);
+
+    await showArtist(page, libraryArtist());
+
+    expect(page.topTracksRanked.value).toBe(true);
   });
 
   it("falls back to artist tracks when the top-tracks request fails", async () => {
@@ -290,6 +301,7 @@ describe("useArtistRowData", () => {
 
     expect(mockLoadArtistTracks).toHaveBeenCalledTimes(1);
     expect(itemIds(page.topTracksItems.value)).toEqual(["library-track"]);
+    expect(page.topTracksRanked.value).toBe(false);
   });
 
   it("loads the fallback when a hidden top tracks row with no tracks is shown again", async () => {

@@ -193,6 +193,12 @@ export function useArtistRowData(
     return artistTracks.value && newestArtistTracks(artistTracks.value);
   });
 
+  // true when the row shows a provider's ranked top tracks, false on the
+  // newest-tracks fallback (which lists every track of the artist)
+  const topTracksRanked = computed(
+    () => !!sourceItems(topTracks.value, topTracksSource.value)?.length,
+  );
+
   const similarArtistItems = computed(() =>
     sourceItems(similarArtists.value, similarArtistsSource.value),
   );
@@ -426,6 +432,7 @@ export function useArtistRowData(
     artistTracks,
     artistTracksCount,
     topTracksItems,
+    topTracksRanked,
     albumItems,
     singleItems,
     albumsCount,
