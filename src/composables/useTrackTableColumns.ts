@@ -5,6 +5,7 @@ import {
   type OptionalTrackColumn,
 } from "@/components/track-table/trackTableColumns";
 import { clickPlaysItem } from "@/composables/clickActions";
+import { showQueueButtons } from "@/composables/useQueueActions";
 import { useUserPreferences } from "@/composables/userPreferences";
 import { expertMode } from "@/helpers/expert_mode";
 import type { MediaItemType } from "@/plugins/api/interfaces";
@@ -54,6 +55,7 @@ export function useTrackTableColumns(
       ),
       width.value,
       showPlayColumn.value,
+      showQueueButtons.value && toValue(rows).some((item) => item.is_playable),
     ),
   );
 

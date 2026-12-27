@@ -8,6 +8,7 @@
       @click="emit('click')"
     >
       <Spinner v-if="loading" class="size-5" />
+      <component :is="icon" v-else-if="icon" class="size-5" />
       <Play v-else fill="currentColor" class="size-5" />
       <span v-if="truncate" class="min-w-0 truncate">{{ text }}</span>
       <template v-else>{{ text }}</template>
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/button-group";
 import { Spinner } from "@/components/ui/spinner";
 import { ChevronDown, Play } from "@lucide/vue";
+import type { Component } from "vue";
 
 // properties
 export interface Props {
@@ -45,6 +47,8 @@ export interface Props {
   loading?: boolean;
   // let the button shrink below its label and ellipsis it, for a tight row
   truncate?: boolean;
+  // the main button's icon, in place of the play icon
+  icon?: Component;
 }
 withDefaults(defineProps<Props>(), {
   text: undefined,
@@ -53,6 +57,7 @@ withDefaults(defineProps<Props>(), {
   disabled: false,
   loading: false,
   truncate: false,
+  icon: undefined,
 });
 
 // emitters

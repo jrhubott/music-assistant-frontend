@@ -37,6 +37,8 @@ const state = vi.hoisted(() => ({
   routerPush: vi.fn(),
   route: { fullPath: "/" },
   playBtnSpy: vi.fn(),
+  queueSpy: vi.fn(),
+  showQueueButtons: undefined as Ref<boolean> | undefined,
   menuBtnSpy: vi.fn(),
   loading: { value: false },
   aiInfoSpy: vi.fn(),
@@ -53,6 +55,15 @@ const state = vi.hoisted(() => ({
 vi.mock("@/plugins/store", () => ({
   store: state.storeMock,
 }));
+
+vi.mock("@/composables/useQueueActions", async () => {
+  const { ref } = await import("vue");
+  state.showQueueButtons = ref(false);
+  return {
+    showQueueButtons: state.showQueueButtons,
+    queueMedia: state.queueSpy,
+  };
+});
 
 vi.mock("@/plugins/i18n", () => ({
   $t: (key: string, values?: unknown[]) =>
@@ -1143,6 +1154,76 @@ describe("CommandCenter", () => {
     await wrapper.get("button.command-center-clear").trigger("click");
     expect(state.searchSpy).toHaveBeenLastCalledWith("");
 
+    wrapper.unmount();
+  });
+
+  it.each([
+    ["shift", { shiftKey: true }, "next"],
+    ["alt", { altKey: true }, "add"],
+  ])(
+    "queues the highlighted result with %s and enter, keeping the palette open",
+    async (_name, modifier, action) => {
+      state.showQueueButtons!.value = true;
+      state.resultsByType[MediaType.TRACK] = [
+        makeTrack("t1", "Bohemian Rhapsody"),
+      ];
+      const wrapper = mountPalette();
+      useCommandCenter().open();
+      await flushPromises();
+      await typeQuery(wrapper, "bohemian");
+      const row = wrapper.get("[data-uri]").element as HTMLElement;
+      row.setAttribute("data-highlighted", "");
+
+      const input = wrapper.get('[data-testid="palette-input"]').element;
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          ...modifier,
+        }),
+      );
+      await flushPromises();
+
+      expect(state.queueSpy).toHaveBeenCalledWith(
+        state.resultsByType[MediaType.TRACK][0],
+        action,
+      );
+      expect(state.routerPush).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-testid="command-center"]').exists()).toBe(
+        true,
+      );
+      state.showQueueButtons!.value = false;
+      wrapper.unmount();
+    },
+  );
+
+  it("plays the highlighted result with cmd and enter", async () => {
+    state.showQueueButtons!.value = true;
+    state.resultsByType[MediaType.TRACK] = [
+      makeTrack("t1", "Bohemian Rhapsody"),
+    ];
+    const wrapper = mountPalette();
+    useCommandCenter().open();
+    await flushPromises();
+    await typeQuery(wrapper, "bohemian");
+    wrapper.get("[data-uri]").element.setAttribute("data-highlighted", "");
+
+    wrapper.get('[data-testid="palette-input"]').element.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        metaKey: true,
+      }),
+    );
+    await flushPromises();
+
+    expect(state.playBtnSpy).toHaveBeenCalledWith(
+      state.resultsByType[MediaType.TRACK][0],
+      expect.any(Number),
+      expect.any(Number),
+    );
+    expect(state.queueSpy).not.toHaveBeenCalled();
+    state.showQueueButtons!.value = false;
     wrapper.unmount();
   });
 

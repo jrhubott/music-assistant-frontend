@@ -10,6 +10,8 @@ export type TrackColumn =
   | "sources"
   | "favorite"
   | "duration"
+  | "queue"
+  | "queueMenu"
   | "play"
   | "menu";
 
@@ -47,6 +49,9 @@ const EXPERT_COLUMNS: OptionalTrackColumn[] = ["sources"];
 export const TRACK_TABLE_GRID_CLASS =
   "grid items-center gap-x-2 ps-[5px] pe-px sm:gap-x-4";
 
+// the table width (px) below which the two queue buttons fold into one
+const QUEUE_BUTTONS_MIN_WIDTH = 600;
+
 // px, matching the rows' h-14
 export const TRACK_ROW_HEIGHT = 56;
 
@@ -62,6 +67,8 @@ const COLUMN_ORDER: TrackColumn[] = [
   "sources",
   "favorite",
   "duration",
+  "queue",
+  "queueMenu",
   "play",
   "menu",
 ];
@@ -80,6 +87,8 @@ const MIN_TABLE_WIDTH: Partial<Record<TrackColumn, number>> = {
   key: 850,
   energy: 850,
   year: 900,
+  // the play next and add to queue buttons; narrower tables get one menu button
+  queue: QUEUE_BUTTONS_MIN_WIDTH,
 };
 
 const COLUMN_WIDTH: Record<TrackColumn, string> = {
@@ -94,6 +103,8 @@ const COLUMN_WIDTH: Record<TrackColumn, string> = {
   sources: "4.25rem",
   favorite: "2rem",
   duration: "3.5rem",
+  queue: "4rem",
+  queueMenu: "2rem",
   play: "1.75rem",
   menu: "2.5rem",
 };
@@ -123,15 +134,22 @@ export function offeredTrackColumns(expert: boolean): OptionalTrackColumn[] {
 /**
  * The columns to show, in order: the ones that are always there, plus each
  * column the user switched on once the table is wide enough for it. Touch
- * devices, which cannot hover the artwork to play, get a play column.
+ * devices, which cannot hover the artwork to play, get a play column. With
+ * queue buttons on, a wide table shows play next and add to queue, a narrow one
+ * a single button that offers both.
  */
 export function visibleTrackColumns(
   enabled: readonly OptionalTrackColumn[],
   tableWidth: number,
   touch = false,
+  queueButtons = false,
 ): TrackColumn[] {
   return COLUMN_ORDER.filter((column) => {
     if (column === "play") return touch;
+    if (column === "queue")
+      return queueButtons && tableWidth >= QUEUE_BUTTONS_MIN_WIDTH;
+    if (column === "queueMenu")
+      return queueButtons && tableWidth < QUEUE_BUTTONS_MIN_WIDTH;
     if (isOptional(column) && !enabled.includes(column)) return false;
     return !isHiddenAtWidth(column, tableWidth);
   });

@@ -7,7 +7,10 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { focusCommandInputOnOpen } from "@/helpers/dialog_focus";
+import {
+  focusCommandInputOnOpen,
+  keepOpenOnToastClick,
+} from "@/helpers/dialog_focus";
 import { store } from "@/plugins/store";
 import { computed } from "vue";
 
@@ -30,6 +33,7 @@ const asSheet = computed(() => store.mobileLayout);
       class="player-bar-popout command-center-sheet z-[998] gap-0 overflow-hidden rounded-xl p-0"
       overlay-class="command-center-sheet-overlay z-[997]"
       @open-auto-focus="focusCommandInputOnOpen"
+      @interact-outside="keepOpenOnToastClick"
     >
       <PanelDragHandle @dismiss="open = false" />
       <SheetTitle class="sr-only">{{ props.title }}</SheetTitle>

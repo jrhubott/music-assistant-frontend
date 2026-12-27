@@ -8,10 +8,11 @@
       truncate
       :text="playButtonText"
       :label="playSentence"
+      :icon="queueAction ? QUEUE_ICONS[queueAction] : undefined"
       :menu-button-label="`${$t('more_options')}: ${$t('play')}`"
       :loading="playActionInProgress"
       @click="playButtonClick()"
-      @menu="playButtonClick(true)"
+      @menu="openMenu"
     />
     <!-- the full sentence, out of sight, to know whether it fits the row -->
     <MenuButton
@@ -21,6 +22,7 @@
       inert
       truncate
       :text="playSentence"
+      :icon="queueAction ? QUEUE_ICONS[queueAction] : undefined"
     />
   </div>
 </template>
@@ -28,16 +30,26 @@
 <script setup lang="ts">
 import MenuButton from "@/components/MenuButton.vue";
 import { usePlayActionInProgress } from "@/composables/usePlayActionInProgress";
+import {
+  mainPlayButtonAction,
+  queueMedia,
+  rememberMainPlayAction,
+} from "@/composables/useQueueActions";
+import type { ContextMenuItem } from "@/helpers/context_menu_item";
 import { handlePlayBtnClick } from "@/helpers/media_item_actions";
+import { QueueAction } from "@/helpers/queue_actions";
 import { getPlayerName, isBuiltinPlayer } from "@/helpers/players";
 import { roomInRow } from "@/helpers/room_in_row";
 import {
+  MediaType,
   type MediaItemType,
   type SortDirection,
   type SortField,
 } from "@/plugins/api/interfaces";
+import { eventbus } from "@/plugins/eventbus";
 import { $t } from "@/plugins/i18n";
 import { store } from "@/plugins/store";
+import { ListMusic, ListPlus, PlayCircle, SkipForward } from "@lucide/vue";
 import { useMutationObserver, useResizeObserver } from "@vueuse/core";
 import {
   computed,
@@ -68,10 +80,43 @@ const wrapper = useTemplateRef<HTMLElement>("wrapper");
 const playButton = useTemplateRef<ComponentPublicInstance>("playButton");
 const sentenceProbe = useTemplateRef<ComponentPublicInstance>("sentenceProbe");
 
+// media that can be played next or added to the queue from its page; a radio
+// station, audiobook or podcast keeps the plain play button
+const QUEUEABLE_TYPES: MediaType[] = [
+  MediaType.ALBUM,
+  MediaType.PLAYLIST,
+  MediaType.ARTIST,
+  MediaType.TRACK,
+  MediaType.GENRE,
+];
+const QUEUE_ICONS = {
+  [QueueAction.NEXT]: SkipForward,
+  [QueueAction.ADD]: ListPlus,
+};
+
+const queueable = computed(
+  () => QUEUEABLE_TYPES.includes(props.item.media_type) && !props.parentItem,
+);
+
+// the queue action the main button runs instead of playing, if any
+const queueAction = computed(() => {
+  const action = queueable.value ? mainPlayButtonAction.value : undefined;
+  return action === QueueAction.NEXT || action === QueueAction.ADD
+    ? action
+    : undefined;
+});
+
 // what the button does, naming the player in full; also its label for screen
 // readers and the tooltip
 const playSentence = computed(() => {
   const player = store.activePlayer;
+  if (queueAction.value && player) {
+    if (isBuiltinPlayer(player))
+      return $t(`queue_actions.${queueAction.value}_on_this_device`);
+    return $t(`queue_actions.${queueAction.value}_on_player`, {
+      player: getPlayerName(player, Infinity),
+    });
+  }
   if (!player) return $t("play");
   if (isBuiltinPlayer(player)) return $t("play_on_this_device");
   return $t("play_on_player", { player: getPlayerName(player, Infinity) });
@@ -128,7 +173,58 @@ watch(playSentence, () => nextTick(measure));
 
 const playActionInProgress = usePlayActionInProgress();
 
-const playButtonClick = function (forceMenu = false) {
+/** Run a queue action, or play, and remember it for the main button. */
+const runAction = function (action: QueueAction) {
+  void rememberMainPlayAction(action);
+  if (action === QueueAction.PLAY) playButtonClick(false, true);
+  else void queueMedia(props.item, action);
+};
+
+const openMenu = function () {
+  if (!queueable.value) {
+    playButtonClick(true);
+    return;
+  }
+  const rect = (
+    playButton.value?.$el as HTMLElement | undefined
+  )?.getBoundingClientRect();
+  const current = mainPlayButtonAction.value ?? QueueAction.PLAY;
+  const entry = (
+    action: QueueAction,
+    label: string,
+    icon: ContextMenuItem["icon"],
+  ): ContextMenuItem => ({
+    label,
+    icon,
+    selected: action === current,
+    disabled: !store.activePlayer,
+    action: () => runAction(action),
+  });
+  eventbus.emit("contextmenu", {
+    items: [
+      entry(QueueAction.PLAY, "play_now", PlayCircle),
+      entry(QueueAction.NEXT, "queue_actions.play_next", SkipForward),
+      {
+        ...entry(QueueAction.ADD, "queue_actions.add_to_queue", ListPlus),
+        separatorAfter: true,
+      },
+      {
+        label: "queue_actions.more_play_options",
+        icon: ListMusic,
+        action: () => playButtonClick(true),
+      },
+    ],
+    posX: rect?.right ?? 0,
+    posY: rect?.bottom ?? 0,
+    showPlayMenuHeader: true,
+  });
+};
+
+const playButtonClick = function (forceMenu = false, playNow = false) {
+  if (!forceMenu && !playNow && queueAction.value && store.activePlayer) {
+    void queueMedia(props.item, queueAction.value);
+    return;
+  }
   // the play menu hangs from the play button, like on the other detail pages
   const rect = (
     playButton.value?.$el as HTMLElement | undefined

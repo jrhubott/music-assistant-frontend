@@ -34,6 +34,28 @@
           >
             {{ $t("select_all") }}
           </Button>
+          <template v-if="queueable && showQueueButtons">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              class="rounded-full"
+              :aria-label="$t('queue_actions.play_next')"
+              :title="$t('queue_actions.play_next')"
+              @click="emit('queue', QueueAction.NEXT)"
+            >
+              <SkipForward />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              class="rounded-full"
+              :aria-label="$t('queue_actions.add_to_queue')"
+              :title="$t('queue_actions.add_to_queue')"
+              @click="emit('queue', QueueAction.ADD)"
+            >
+              <ListPlus />
+            </Button>
+          </template>
           <Button size="sm" class="rounded-full" @click="onActionsClick">
             {{ $t("actions") }}
           </Button>
@@ -59,7 +81,9 @@
 
 <script setup lang="ts">
 import { Button } from "@/components/ui/button";
-import { X } from "@lucide/vue";
+import { showQueueButtons } from "@/composables/useQueueActions";
+import { QueueAction } from "@/helpers/queue_actions";
+import { ListPlus, SkipForward, X } from "@lucide/vue";
 import { useElementBounding, useWindowSize } from "@vueuse/core";
 import { computed, reactive, watch, watchEffect } from "vue";
 
@@ -69,6 +93,8 @@ const props = defineProps<{
   allSelected: boolean;
   // the list the bar is centred over; the whole window without it
   area?: HTMLElement | null;
+  // the selection holds something that can be played next or queued
+  queueable?: boolean;
 }>();
 
 // tracked only while open, and read as it opens so the bar shows in place;
@@ -99,6 +125,7 @@ const emit = defineEmits<{
   selectAll: [];
   // the point the menu hangs from: the top right corner of the Actions button
   actions: [anchor: { x: number; y: number }];
+  queue: [action: QueueAction.NEXT | QueueAction.ADD];
 }>();
 
 // What the bar shows, held while it is closed so the leave animation keeps the
