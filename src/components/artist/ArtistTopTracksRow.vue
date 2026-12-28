@@ -88,6 +88,7 @@
             <span v-if="track.duration" class="artist-top-tracks__duration">{{
               formatDuration(track.duration)
             }}</span>
+            <QueueActionButtons v-if="canPlay(track)" :item="track" compact />
             <RowPlayButton
               v-if="canPlay(track)"
               :item="track"
@@ -134,6 +135,7 @@ import ExplicitBadge from "@/components/details/ExplicitBadge.vue";
 import type { RowSource, SourceOption } from "@/components/details/rowRegistry";
 import RowSourceBadge from "@/components/details/RowSourceBadge.vue";
 import MediaItemThumb from "@/components/MediaItemThumb.vue";
+import QueueActionButtons from "@/components/QueueActionButtons.vue";
 import RowPlayButton from "@/components/RowPlayButton.vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import {

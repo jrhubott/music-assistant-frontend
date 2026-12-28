@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   focusCommandInputOnOpen,
+  keepOpenOnToastClick,
   preventOnScreenKeyboardOnOpen,
 } from "@/helpers/dialog_focus";
 import { cn } from "@/lib/utils";
@@ -59,6 +60,7 @@ function handleOpenAutoFocus(event: Event) {
       :class="cn('overflow-hidden p-0', props.contentClass)"
       :show-close-button="showCloseButton"
       @open-auto-focus="handleOpenAutoFocus"
+      @interact-outside="keepOpenOnToastClick"
     >
       <DialogHeader class="sr-only">
         <DialogTitle>{{ title }}</DialogTitle>
