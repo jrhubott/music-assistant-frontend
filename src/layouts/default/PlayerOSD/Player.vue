@@ -482,7 +482,7 @@ watch(
 
 .volume-slider {
   width: auto;
-  margin: -4px 10px 2px 10px;
+  margin: 0 10px 10px 10px;
 }
 
 /* the slider only needs room for its own track in the floating bar */
