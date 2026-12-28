@@ -38,6 +38,13 @@ import {
   expertModeSetting,
 } from "@/helpers/expert_mode";
 import {
+  DEFAULT_RATING_CONTROLS,
+  DEFAULT_SKIP_ON_DISLIKE,
+  RATING_CONTROLS_PREFERENCE,
+  RatingControls,
+  SKIP_ON_DISLIKE_PREFERENCE,
+} from "@/helpers/rating_controls";
+import {
   ConfigEntry,
   ConfigEntryType,
   ConfigValueType,
@@ -75,6 +82,8 @@ const RELOAD_EXEMPT_PREFERENCE_KEYS = new Set([
   "volume_haptics",
   SHOW_QUEUE_BUTTONS,
   MAIN_PLAY_BUTTON,
+  RATING_CONTROLS_PREFERENCE,
+  SKIP_ON_DISLIKE_PREFERENCE,
   ...CLICK_ACTION_PREFERENCES.map(({ key }) => key),
   DASHBOARD_SHOW_WAVEFORM,
   ...Object.values(DASHBOARD_SHOW_VISUALIZER),
@@ -219,6 +228,37 @@ function buildAccountEntries(): ConfigEntry[] {
       category: "preferences",
       value:
         (store.currentUser?.preferences?.show_letter_index as boolean) ?? false,
+    },
+    {
+      key: RATING_CONTROLS_PREFERENCE,
+      type: ConfigEntryType.STRING,
+      label: RATING_CONTROLS_PREFERENCE,
+      default_value: DEFAULT_RATING_CONTROLS,
+      required: false,
+      options: [
+        { title: "Heart menu", value: RatingControls.HEART_MENU },
+        { title: "Thumbs up and down", value: RatingControls.THUMBS },
+      ],
+      multi_value: false,
+      category: "preferences",
+      value:
+        (store.currentUser?.preferences?.[
+          RATING_CONTROLS_PREFERENCE
+        ] as string) || DEFAULT_RATING_CONTROLS,
+    },
+    {
+      key: SKIP_ON_DISLIKE_PREFERENCE,
+      type: ConfigEntryType.BOOLEAN,
+      label: SKIP_ON_DISLIKE_PREFERENCE,
+      default_value: DEFAULT_SKIP_ON_DISLIKE,
+      required: false,
+      options: [],
+      multi_value: false,
+      category: "preferences",
+      value:
+        (store.currentUser?.preferences?.[
+          SKIP_ON_DISLIKE_PREFERENCE
+        ] as boolean) ?? DEFAULT_SKIP_ON_DISLIKE,
     },
     {
       key: "audiobook_chapter_progress",
