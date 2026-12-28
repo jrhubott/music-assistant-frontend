@@ -84,6 +84,7 @@
           <span class="flex shrink-0 items-center justify-center">
             <ProviderIcon
               :domain="getListItemProviderIconDomain(item)"
+              :title="getListItemProviderIconTitle(item)"
               :size="18"
             />
           </span>
@@ -131,7 +132,10 @@ import {
 } from "@/composables/useProgressiveSearch";
 import { isImeComposition } from "@/helpers/keyboard";
 import { getArtistsString } from "@/helpers/utils";
-import { getListItemProviderIconDomain } from "@/plugins/api/helpers";
+import {
+  getListItemProviderIconDomain,
+  getListItemProviderIconTitle,
+} from "@/plugins/api/helpers";
 import {
   MediaType,
   type MediaItemTypeOrItemMapping,

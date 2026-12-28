@@ -5,7 +5,7 @@
     class="detail-hero-providers flex flex-wrap items-center justify-end gap-x-4 gap-y-2.5"
   >
     <TooltipProvider>
-      <!-- bare icons; each icon's tooltip names its service -->
+      <!-- bare icons; each icon's tooltip names its service and accounts -->
       <Tooltip v-for="provider in providers" :key="provider.domain">
         <TooltipTrigger as-child>
           <!-- a service with a page for the item opens it in a new tab -->
@@ -18,7 +18,7 @@
             :rel="provider.url ? 'noopener noreferrer' : undefined"
             :tabindex="provider.url ? undefined : 0"
             :role="provider.url ? undefined : 'img'"
-            :aria-label="provider.name"
+            :aria-label="provider.title"
           >
             <ProviderIcon
               :domain="provider.domain"
@@ -27,7 +27,7 @@
             />
           </component>
         </TooltipTrigger>
-        <TooltipContent>{{ provider.name }}</TooltipContent>
+        <TooltipContent>{{ provider.title }}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   </div>
@@ -41,7 +41,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { mappedServices } from "@/plugins/api/helpers";
+import { mappedServices, providerAccountsTitle } from "@/plugins/api/helpers";
 import type { MediaItem } from "@/plugins/api/interfaces";
 import { isPhoneSizedScreen } from "@/plugins/breakpoint";
 import { computed } from "vue";
@@ -57,7 +57,12 @@ const FOCUS_CLASS =
 const LINK_CLASS = "hover:opacity-80";
 
 // one entry per music service, however many accounts of it hold the item
-const providers = computed(() => mappedServices(props.item));
+const providers = computed(() =>
+  mappedServices(props.item).map((service) => ({
+    ...service,
+    title: providerAccountsTitle(service.domain, props.item.provider_mappings),
+  })),
+);
 
 const isPhone = computed(() => isPhoneSizedScreen());
 </script>
