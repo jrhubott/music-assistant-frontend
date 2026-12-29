@@ -16,10 +16,13 @@ import {
   type MockInstance,
   vi,
 } from "vitest";
+import { saveRemoteSignIn, takeRemoteSignIn } from "@/helpers/external_login";
+import { isKnownServer, rememberKnownServer } from "@/helpers/known_servers";
 import { createCodeChallenge } from "@/helpers/pkce";
 import { user } from "../fixtures/user";
 
 const mocks = vi.hoisted(() => ({
+  api: { baseUrl: "", isRemoteConnection: { value: false } },
   apiDisconnect: vi.fn<MusicAssistantApi["disconnect"]>(),
   apiState: { value: "disconnected" as string },
   authenticateWithToken: vi.fn<MusicAssistantApi["authenticateWithToken"]>(),
@@ -33,8 +36,10 @@ const mocks = vi.hoisted(() => ({
   getCurrentUserInfo: vi.fn<MusicAssistantApi["getCurrentUserInfo"]>(),
   getPersistentToken: vi.fn(),
   getToken: vi.fn(),
+  getTokenFor: vi.fn(),
   getStoredRemoteId: vi.fn(),
   guestSessionKind: vi.fn(),
+  isGuestSessionToken: vi.fn(),
   leaveGuestSession: vi.fn(),
   returnToFullApp: vi.fn(),
   routerReplace: vi.fn(),
@@ -46,6 +51,7 @@ const mocks = vi.hoisted(() => ({
     } as {
       homeassistant_addon: boolean;
       server_id: string;
+      name?: string;
       external_url?: string | null;
     } | null,
   },
@@ -69,7 +75,7 @@ vi.mock("@/plugins/api", async () => {
       FAILED: "failed",
       RECONNECTING: "reconnecting",
     },
-    api: {
+    api: Object.assign(mocks.api, {
       authenticateWithToken: mocks.authenticateWithToken,
       disconnect: mocks.apiDisconnect,
       exchangeAuthCode: mocks.exchangeAuthCode,
@@ -78,7 +84,7 @@ vi.mock("@/plugins/api", async () => {
       serverInfo: mocks.serverInfo,
       startAuthorization: mocks.startAuthorization,
       state: mocks.apiState,
-    },
+    }),
   };
 });
 
@@ -89,7 +95,9 @@ vi.mock("@/plugins/auth", () => ({
     endRejectedGuestSession: mocks.endRejectedGuestSession,
     getPersistentToken: mocks.getPersistentToken,
     getToken: mocks.getToken,
+    getTokenFor: mocks.getTokenFor,
     guestSessionKind: mocks.guestSessionKind,
+    isGuestSessionToken: mocks.isGuestSessionToken,
     isDashboardViewer: () => false,
     isGuestAccessSession: () =>
       sessionStorage.getItem("ma_guest_access_token") !== null,
@@ -108,7 +116,8 @@ vi.mock("@/plugins/remote", () => ({
   },
 }));
 
-vi.mock("vue-i18n", () => ({
+vi.mock("vue-i18n", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useI18n: () => ({
     t: (_key: string, fallback: string) => fallback,
   }),
@@ -181,8 +190,9 @@ const textFieldStub = {
     '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
 };
 
-function mountLogin(): VueWrapper {
+function mountLogin(attrs: Record<string, unknown> = {}): VueWrapper {
   return mount(Login, {
+    attrs,
     global: {
       mocks: {
         $t: (_key: string, fallback: string) => fallback,
@@ -206,6 +216,10 @@ function mountLogin(): VueWrapper {
       },
     },
   });
+}
+
+function buttonWithText(wrapper: VueWrapper, text: string) {
+  return wrapper.findAll("button").find((button) => button.text() === text);
 }
 
 function setLocation(query: string, origin = "http://localhost:3000") {
@@ -310,6 +324,7 @@ beforeEach(() => {
       sessionStorage.getItem("ma_guest_access_token") ||
       localStorage.getItem("ma_access_token"),
   );
+  mocks.getTokenFor.mockImplementation(() => mocks.getToken());
   mocks.getPersistentToken.mockImplementation((connectionIdentity: string) =>
     localStorage.getItem("ma_access_token_connection") === connectionIdentity
       ? localStorage.getItem("ma_access_token")
@@ -329,6 +344,7 @@ beforeEach(() => {
   mocks.setToken.mockImplementation((token: string) => {
     sessionStorage.setItem("ma_guest_access_token", token);
   });
+  mocks.isGuestSessionToken.mockReturnValue(true);
   mocks.getStoredRemoteId.mockReturnValue(null);
   mocks.currentRemoteId.value = null;
   mocks.connectRemote.mockImplementation((remoteId: string) => {
@@ -959,6 +975,7 @@ describe("Home Assistant sign in", () => {
   const remoteId = "ABCDEFGH1234512345ABCDEFGH";
 
   beforeEach(() => {
+    rememberKnownServer(remoteId);
     mocks.sendCommand.mockImplementation((command: string) =>
       Promise.resolve(
         command === "auth/providers" ? [{ provider_id: "homeassistant" }] : [],
@@ -1000,6 +1017,428 @@ describe("Home Assistant sign in", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Sign in with Home Assistant");
+  });
+});
+
+describe("a stored token and the server it was stored for", () => {
+  const remoteIdA = "ABCDEFGH1234512345ABCDEFGH";
+  const remoteIdB = "ZYXWVUTS9876598765ZYXWVUTS";
+  const addressA = "http://server-a.local:8095";
+  const addressB = "http://server-b.local:8095";
+
+  /** Store a token as an earlier visit did, for the given server if any. */
+  function storeToken(connection?: string) {
+    localStorage.setItem("ma_access_token", "stored-token");
+    if (connection) {
+      localStorage.setItem("ma_access_token_connection", connection);
+    }
+  }
+
+  /** Mount the login page with the connection App.vue makes for it. */
+  async function visit() {
+    const { AuthManager } =
+      await vi.importActual<typeof import("@/plugins/auth")>("@/plugins/auth");
+    const authManager = new AuthManager();
+    mocks.getToken.mockImplementation(() => authManager.getToken());
+    mocks.getTokenFor.mockImplementation((identity) =>
+      authManager.getTokenFor(identity),
+    );
+    mocks.setToken.mockImplementation((token, identity) =>
+      authManager.setToken(token, identity),
+    );
+    mocks.clearAuth.mockImplementation(() => authManager.clearAuth());
+
+    const wrapper = mountLogin({
+      onLocalConnect: (address: string) => {
+        mocks.api.isRemoteConnection.value = false;
+        mocks.api.baseUrl = address;
+      },
+      onConnected: () => {
+        mocks.api.isRemoteConnection.value = true;
+        mocks.api.baseUrl = "";
+      },
+    });
+    await flushPromises();
+    return wrapper;
+  }
+
+  function expectSignInForm(wrapper: VueWrapper, connection: string) {
+    expect(mocks.authenticateWithToken).not.toHaveBeenCalled();
+    expect(wrapper.emitted("authenticated")).toBeUndefined();
+    expect(wrapper.text()).toContain("Username");
+    expect(mocks.clearAuth).not.toHaveBeenCalled();
+    expect(localStorage.getItem("ma_access_token")).toBe("stored-token");
+    expect(localStorage.getItem("ma_access_token_connection")).toBe(connection);
+  }
+
+  function expectSignedIn(wrapper: VueWrapper) {
+    expect(mocks.authenticateWithToken).toHaveBeenCalledExactlyOnceWith(
+      "stored-token",
+    );
+    expect(wrapper.emitted("authenticated")).toHaveLength(1);
+  }
+
+  beforeEach(() => {
+    rememberKnownServer(remoteIdA);
+    rememberKnownServer(remoteIdB);
+  });
+
+  afterEach(() => {
+    mocks.api.isRemoteConnection.value = false;
+    mocks.api.baseUrl = "";
+  });
+
+  it.each([
+    ["the hosted app", "?", "https://app.music-assistant.io"],
+    ["another origin in remote mode", "?remote=1&", undefined],
+  ])(
+    "asks to sign in for the remote_id of another server on %s",
+    async (_name, query, origin) => {
+      storeToken(`remote:${remoteIdA}`);
+      setLocation(`${query}remote_id=${remoteIdB}`, origin);
+
+      const wrapper = await visit();
+
+      expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdB);
+      expectSignInForm(wrapper, `remote:${remoteIdA}`);
+    },
+  );
+
+  it("is used for the remote_id of its own server", async () => {
+    storeToken(`remote:${remoteIdA}`);
+    setLocation(`?remote=1&remote_id=${remoteIdA}`);
+
+    expectSignedIn(await visit());
+  });
+
+  it("asks to sign in for a stored remote ID of another server", async () => {
+    storeToken(`remote:${remoteIdA}`);
+    mocks.getStoredRemoteId.mockReturnValue(remoteIdB);
+    setLocation("?remote=1");
+
+    const wrapper = await visit();
+
+    expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdB);
+    expectSignInForm(wrapper, `remote:${remoteIdA}`);
+  });
+
+  it("asks to sign in for a stored remote ID outside remote mode", async () => {
+    storeToken(`local:${addressA}`);
+    mocks.getStoredRemoteId.mockReturnValue(remoteIdB);
+    mockStandaloneFrontend();
+
+    const wrapper = await visit();
+
+    expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdB);
+    expectSignInForm(wrapper, `local:${addressA}`);
+  });
+
+  it("asks to sign in for a stored address of another server", async () => {
+    storeToken(`local:${addressA}`);
+    localStorage.setItem("mass_server_address", addressB);
+    mockStandaloneFrontend();
+
+    const wrapper = await visit();
+
+    expect(wrapper.emitted("local-connect")).toEqual([[addressB]]);
+    expectSignInForm(wrapper, `local:${addressA}`);
+  });
+
+  it("is used for the stored address of its own server", async () => {
+    storeToken(`local:${addressA}`);
+    localStorage.setItem("mass_server_address", `${addressA}/`);
+    mockStandaloneFrontend();
+
+    expectSignedIn(await visit());
+  });
+
+  it("is used on the page of its own server, also below a path", async () => {
+    storeToken("local:https://home.example.com/music");
+    setLocation("music/", "https://home.example.com");
+    mockHostedFrontend();
+
+    expectSignedIn(await visit());
+  });
+
+  it("is used on a direct connection when no server is recorded with it", async () => {
+    storeToken();
+    localStorage.setItem("mass_server_address", addressB);
+    mockStandaloneFrontend();
+
+    expectSignedIn(await visit());
+  });
+
+  it("gives way to a login token the page returned with", async () => {
+    storeToken("local:http://localhost:3000");
+    setLocation("?code=the-login-token");
+    mockHostedFrontend();
+
+    const wrapper = await visit();
+
+    expect(mocks.authenticateWithToken).toHaveBeenCalledExactlyOnceWith(
+      "the-login-token",
+    );
+    expect(wrapper.emitted("authenticated")).toHaveLength(1);
+  });
+
+  it("is not used over a remote ID when no server is recorded with it", async () => {
+    storeToken();
+    localStorage.setItem("mass_server_address", addressA);
+    mocks.getStoredRemoteId.mockReturnValue(remoteIdB);
+    mockStandaloneFrontend();
+    // nothing answers at the stored address
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        onerror?: () => void;
+        constructor() {
+          queueMicrotask(() => this.onerror?.());
+        }
+      },
+    );
+
+    const wrapper = await visit();
+
+    expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdB);
+    expect(mocks.authenticateWithToken).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Username");
+    expect(localStorage.getItem("ma_access_token")).toBe("stored-token");
+  });
+
+  it.each(["party_guest", "music_quiz_guest", "dashboard_viewer"])(
+    "is used over a remote ID for the session of a %s after a reload",
+    async (username) => {
+      const token = `header.${btoa(JSON.stringify({ username }))}.signature`;
+      sessionStorage.setItem("ma_guest_access_token", token);
+      sessionStorage.setItem("ma_guest_remote_id", remoteIdB);
+      setLocation("?remote=1");
+
+      const wrapper = await visit();
+
+      expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdB, {
+        remember: false,
+      });
+      expect(mocks.authenticateWithToken).toHaveBeenCalledExactlyOnceWith(
+        token,
+      );
+      expect(wrapper.emitted("authenticated")).toHaveLength(1);
+    },
+  );
+
+  describe("a login token in the address", () => {
+    const portal = "https://app.music-assistant.io";
+
+    /** Leave the app for Home Assistant, which only the External URL allows by default. */
+    async function startSignIn({
+      query = `stable/?remote_id=${remoteIdA}`,
+      origin = portal,
+      state,
+      canReturnToApp = false,
+    }: {
+      query?: string;
+      origin?: string;
+      state?: string;
+      canReturnToApp?: boolean;
+    } = {}) {
+      mocks.sendCommand.mockResolvedValue([
+        {
+          provider_id: "homeassistant",
+          requires_redirect: true,
+          supports_remote_app: canReturnToApp,
+        },
+      ]);
+      mocks.serverInfo.value = {
+        homeassistant_addon: false,
+        server_id: "server-id",
+        external_url: "https://music.example.com",
+      };
+      mocks.startAuthorization.mockResolvedValue({
+        authorization_url: "https://ha.example.com/auth/authorize",
+        state,
+      });
+      const replaceLocation = vi
+        .spyOn(window.location, "replace")
+        .mockImplementation(() => {});
+      setLocation(query, origin);
+      const wrapper = await visit();
+      await wrapper
+        .findAll("button")
+        .find((b) => b.text().includes("Sign in with Home Assistant"))!
+        .trigger("click");
+      // the challenge is made outside the queue that flushPromises waits for
+      await vi.waitFor(() => expect(replaceLocation).toHaveBeenCalledOnce());
+      const [, returnUrl] = mocks.startAuthorization.mock.calls[0];
+      wrapper.unmount();
+      mocks.authenticateWithToken.mockClear();
+      mocks.connectRemote.mockClear();
+      return new URL(returnUrl!);
+    }
+
+    /** Open the address the server returns the browser to. */
+    function returnTo(address: URL, params: Record<string, string> = {}) {
+      const url = new URL(address);
+      url.search = new URLSearchParams({
+        ...params,
+        code: "the-login-token",
+      }).toString();
+      setLocation(url.pathname.slice(1) + url.search, url.origin);
+      return visit();
+    }
+
+    function expectStoredForA(token: string) {
+      expect(localStorage.getItem("ma_access_token")).toBe(token);
+      expect(localStorage.getItem("ma_access_token_connection")).toBe(
+        `remote:${remoteIdA}`,
+      );
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      { name: "own address, session stored", remote: true, hasSession: true },
+      { name: "own address, no session", remote: true, hasSession: false },
+      { name: "hosted app, session stored", remote: false, hasSession: true },
+      { name: "hosted app, no session", remote: false, hasSession: false },
+    ])(
+      "is dropped when this tab started no sign-in ($name)",
+      async ({ remote, hasSession }) => {
+        if (hasSession) storeToken(`remote:${remoteIdA}`);
+        setLocation(
+          `?remote_id=${remoteIdB}&code=the-login-token${remote ? "&remote=1" : ""}`,
+          remote ? undefined : portal,
+        );
+
+        const wrapper = await visit();
+
+        expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdB);
+        expect(mocks.authenticateWithToken).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain("Username");
+        expect(window.location.search).not.toContain("code");
+        if (hasSession) expectStoredForA("stored-token");
+        else expect(localStorage.getItem("ma_access_token")).toBeNull();
+      },
+    );
+
+    it.each([
+      { name: "without a challenge", start: { state: "the-state" } },
+      { name: "without a challenge or a state", start: {} },
+      { name: "answered without a state", start: { canReturnToApp: true } },
+    ])(
+      "signs in on the server of a sign-in started $name",
+      async ({ start }) => {
+        const returnAddress = await startSignIn(start);
+        const [, , challenge] = mocks.startAuthorization.mock.calls[0];
+        expect(challenge !== undefined).toBe("canReturnToApp" in start);
+        mocks.getStoredRemoteId.mockReturnValue(remoteIdA);
+
+        const wrapper = await returnTo(returnAddress);
+
+        expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdA);
+        expect(mocks.authenticateWithToken).toHaveBeenCalledExactlyOnceWith(
+          "the-login-token",
+        );
+        expect(wrapper.emitted("authenticated")).toHaveLength(1);
+        expectStoredForA("the-login-token");
+      },
+    );
+
+    it("signs in over the stored remote ID on a page outside remote mode", async () => {
+      // a session of another server, so this one asks to sign in
+      storeToken(`remote:${remoteIdB}`);
+      mocks.getStoredRemoteId.mockReturnValue(remoteIdA);
+      mockStandaloneFrontend();
+      const returnAddress = await startSignIn({
+        query: "",
+        origin: "http://localhost:3000",
+      });
+
+      const wrapper = await returnTo(returnAddress);
+
+      expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdA);
+      expect(mocks.authenticateWithToken).toHaveBeenCalledExactlyOnceWith(
+        "the-login-token",
+      );
+      expect(wrapper.emitted("authenticated")).toHaveLength(1);
+      expectStoredForA("the-login-token");
+    });
+
+    it.each([
+      { page: "in remote mode", query: undefined, origin: undefined },
+      {
+        page: "outside remote mode",
+        query: "",
+        origin: "http://localhost:3000",
+      },
+    ])(
+      "returns to the server of the sign-in when another is stored meanwhile, $page",
+      async ({ query, origin }) => {
+        storeToken(`remote:${remoteIdB}`);
+        mocks.getStoredRemoteId.mockReturnValue(remoteIdA);
+        mockStandaloneFrontend();
+        const returnAddress = await startSignIn({ query, origin });
+        mocks.getStoredRemoteId.mockReturnValue(remoteIdB);
+
+        const wrapper = await returnTo(returnAddress);
+
+        expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdA);
+        expect(wrapper.emitted("authenticated")).toHaveLength(1);
+        expectStoredForA("the-login-token");
+      },
+    );
+
+    it("is not expected from a sign-in that returns with a state", async () => {
+      await startSignIn({ canReturnToApp: true, state: "the-state" });
+
+      expect(takeRemoteSignIn()).toBeNull();
+    });
+
+    it("is not for an earlier remote server after a sign-in on a direct connection", async () => {
+      saveRemoteSignIn(remoteIdA);
+      mockHostedFrontend();
+
+      await startSignIn({ query: "", origin: "http://localhost:3000" });
+
+      expect(mocks.api.isRemoteConnection.value).toBe(false);
+      expect(takeRemoteSignIn()).toBeNull();
+    });
+
+    it("is kept for the server of the sign-in when the address names another", async () => {
+      const returnAddress = await startSignIn();
+
+      const wrapper = await returnTo(returnAddress, { remote_id: remoteIdB });
+
+      expect(mocks.connectRemote).toHaveBeenCalledExactlyOnceWith(remoteIdB);
+      expect(mocks.authenticateWithToken).not.toHaveBeenCalled();
+      expect(wrapper.text()).toContain("Username");
+      expectStoredForA("the-login-token");
+    });
+
+    it("is dropped when the sign-in was started over ten minutes ago", async () => {
+      const returnAddress = await startSignIn();
+      const now = Date.now();
+      vi.spyOn(Date, "now").mockReturnValue(now + 10 * 60 * 1000 + 1);
+
+      await returnTo(returnAddress, { remote_id: remoteIdA });
+
+      expect(mocks.authenticateWithToken).not.toHaveBeenCalled();
+      expect(localStorage.getItem("ma_access_token")).toBeNull();
+    });
+
+    it("is taken once per started sign-in", async () => {
+      const returnAddress = await startSignIn();
+      const first = await returnTo(returnAddress, { remote_id: remoteIdA });
+      expect(first.emitted("authenticated")).toHaveLength(1);
+      first.unmount();
+      localStorage.clear();
+      mocks.authenticateWithToken.mockClear();
+
+      await returnTo(returnAddress, { remote_id: remoteIdA });
+
+      expect(mocks.authenticateWithToken).not.toHaveBeenCalled();
+      expect(localStorage.getItem("ma_access_token")).toBeNull();
+    });
   });
 });
 
@@ -1062,6 +1501,7 @@ describe("Home Assistant sign in over Remote Access", () => {
   }
 
   beforeEach(() => {
+    rememberKnownServer(remoteId);
     replaceLocation = vi
       .spyOn(window.location, "replace")
       .mockImplementation(() => {});
@@ -1292,6 +1732,7 @@ describe("Home Assistant sign in over Remote Access", () => {
 
   it("leaves another server before completing a sign-in handed over for its own", async () => {
     const otherRemoteId = "ZYXWVUTS9876598765ZYXWVUTS";
+    rememberKnownServer(otherRemoteId);
     mockProviders(true);
     setLocation(`?remote_id=${otherRemoteId}`, portal);
     const wrapper = mountLogin();
@@ -1319,6 +1760,257 @@ describe("Home Assistant sign in over Remote Access", () => {
       haCode,
       verifier,
     );
+  });
+});
+
+describe("a server that is new on this device", () => {
+  const remoteId = "ABCDEFGH1234512345ABCDEFGH";
+  const portal = "https://app.music-assistant.io";
+  const newServerTitle = "New server on this device";
+
+  async function openPage(query = "", origin?: string) {
+    setLocation(query, origin);
+    const wrapper = mountLogin({
+      onConnected: () => (mocks.api.isRemoteConnection.value = true),
+    });
+    await flushPromises();
+    return wrapper;
+  }
+
+  /** Open the page with a stored session, which the server refuses unless told otherwise. */
+  function openWithStoredSession(query = "?remote=1") {
+    localStorage.setItem("ma_access_token", "stored-token");
+    mocks.getStoredRemoteId.mockReturnValue(remoteId);
+    mockStandaloneFrontend();
+    return openPage(query);
+  }
+
+  /** Let the server refuse every token, as api shows it in its state. */
+  function refuseTokens() {
+    mocks.authenticateWithToken.mockImplementation(async () => {
+      mocks.apiState.value = "authenticating";
+      await Promise.resolve();
+      mocks.apiState.value = "auth_required";
+      throw new Error("expired");
+    });
+  }
+
+  async function typeRemoteId(wrapper: VueWrapper) {
+    const inputs = wrapper.findAll("input");
+    const parts = ["ABCDEFGH", "12345", "12345", "ABCDEFGH"];
+    expect(inputs).toHaveLength(parts.length);
+    for (const [index, part] of parts.entries()) {
+      await inputs[index].setValue(part);
+    }
+    await buttonWithText(wrapper, "Connect")!.trigger("click");
+    await flushPromises();
+  }
+
+  function returnRefusedSignIn() {
+    sessionStorage.setItem(
+      "ma.external_login.the-state",
+      JSON.stringify({
+        verifier: "v",
+        remoteId,
+        returnPath: "/",
+        createdAt: Date.now(),
+      }),
+    );
+    mocks.exchangeAuthCode.mockResolvedValue({
+      success: false,
+      error: "Not allowed",
+    });
+    return openPage("?code=the-code&state=the-state", portal);
+  }
+
+  async function reconnectWithRefusedSession() {
+    mocks.apiState.value = "reconnecting";
+    mocks.api.isRemoteConnection.value = true;
+    mocks.currentRemoteId.value = remoteId;
+    const wrapper = await openPage("", portal);
+    for (const state of ["connected", "authenticating", "auth_required"]) {
+      mocks.apiState.value = state;
+      await flushPromises();
+    }
+    return wrapper;
+  }
+
+  function expectNewServerStep(wrapper: VueWrapper) {
+    expect(wrapper.text()).toContain(newServerTitle);
+    expect(wrapper.text()).not.toContain("Username");
+    expect(wrapper.text()).not.toContain("Sign in with");
+  }
+
+  function expectSignInStep(wrapper: VueWrapper) {
+    expect(wrapper.text()).toContain("Username");
+    expect(wrapper.text()).not.toContain(newServerTitle);
+  }
+
+  function continueToSignIn(wrapper: VueWrapper) {
+    return buttonWithText(wrapper, "Continue to sign in")!.trigger("click");
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.sendCommand.mockImplementation((command: string) =>
+      Promise.resolve(
+        command === "auth/providers"
+          ? [{ provider_id: "homeassistant" }]
+          : { success: true, access_token: "guest-token" },
+      ),
+    );
+    mocks.serverInfo.value = {
+      homeassistant_addon: false,
+      server_id: "server-id",
+      name: "Test server",
+      external_url: "https://music.example.com",
+    };
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mocks.api.isRemoteConnection.value = false;
+  });
+
+  describe.each([
+    {
+      route: "a remote_id in the address",
+      open: () => openPage(`?remote_id=${remoteId}`, portal),
+    },
+    {
+      route: "the stored remote ID",
+      open: () => {
+        mocks.getTokenFor.mockReturnValue(null);
+        return openWithStoredSession();
+      },
+    },
+    {
+      route: "a typed remote ID",
+      open: async () => {
+        const wrapper = await openPage("", portal);
+        await typeRemoteId(wrapper);
+        return wrapper;
+      },
+    },
+    {
+      route: "the stored remote ID outside remote mode",
+      open: () => {
+        refuseTokens();
+        return openWithStoredSession("");
+      },
+    },
+    {
+      route: "a stored session that is refused",
+      open: () => {
+        refuseTokens();
+        return openWithStoredSession();
+      },
+    },
+    { route: "a returned sign-in that is refused", open: returnRefusedSignIn },
+    {
+      route: "a reconnect with a refused session",
+      open: reconnectWithRefusedSession,
+    },
+  ])("reached through $route", ({ open }) => {
+    it("gets a step of its own before the sign-in step", async () => {
+      const wrapper = await open();
+      expectNewServerStep(wrapper);
+
+      await continueToSignIn(wrapper);
+
+      expectSignInStep(wrapper);
+    });
+
+    it("goes to the sign-in step when it is known", async () => {
+      rememberKnownServer(remoteId);
+
+      expectSignInStep(await open());
+    });
+  });
+
+  it("shows the name and the remote ID of the server", async () => {
+    const wrapper = await openPage(`?remote_id=${remoteId}`, portal);
+
+    expect(wrapper.text()).toContain("Test server");
+    expect(wrapper.text()).toContain("ABCDEFGH-12345-12345-ABCDEFGH");
+  });
+
+  it("shows nothing of the sign-in while its methods are loading", async () => {
+    refuseTokens();
+    mocks.sendCommand.mockReturnValue(new Promise(() => {}));
+
+    expect(await openWithStoredSession().then((w) => w.text())).not.toContain(
+      "Username",
+    );
+  });
+
+  it("is not known yet once the user continues", async () => {
+    const wrapper = await openPage(`?remote_id=${remoteId}`, portal);
+    await continueToSignIn(wrapper);
+    expect(isKnownServer(remoteId)).toBe(false);
+    wrapper.unmount();
+
+    expectNewServerStep(await openPage(`?remote_id=${remoteId}`, portal));
+  });
+
+  it("keeps the sign-in step after a wrong password", async () => {
+    const wrapper = await openPage(`?remote_id=${remoteId}`, portal);
+    await continueToSignIn(wrapper);
+
+    for (const state of ["authenticating", "auth_required"]) {
+      mocks.apiState.value = state;
+      await flushPromises();
+    }
+
+    expectSignInStep(wrapper);
+  });
+
+  it("goes back to the server choice for another server", async () => {
+    const wrapper = await openPage(`?remote_id=${remoteId}`, portal);
+
+    await buttonWithText(wrapper, "Use different server")!.trigger("click");
+
+    expect(mocks.disconnectRemote).toHaveBeenCalled();
+    expect(mocks.apiDisconnect).toHaveBeenCalled();
+    expect(buttonWithText(wrapper, "Connect")).toBeDefined();
+    expect(wrapper.text()).not.toContain(newServerTitle);
+  });
+
+  it("gets no step of its own when it accepts the stored session", async () => {
+    const wrapper = await openWithStoredSession();
+
+    expect(wrapper.emitted("authenticated")).toHaveLength(1);
+    expect(wrapper.text()).not.toContain(newServerTitle);
+  });
+
+  it("gets no step of its own on a direct connection", async () => {
+    mockHostedFrontend();
+
+    expectSignInStep(await openPage());
+  });
+
+  it("gets no step of its own when a guest joins", async () => {
+    const wrapper = await openPage(
+      `?remote_id=${remoteId}&join=abcd1234`,
+      portal,
+    );
+
+    expect(wrapper.emitted("authenticated")).toHaveLength(1);
+    expect(wrapper.text()).not.toContain(newServerTitle);
+  });
+
+  it("takes only the session of a guest for a join code", async () => {
+    mocks.isGuestSessionToken.mockReturnValue(false);
+
+    const wrapper = await openPage(
+      `?remote_id=${remoteId}&join=abcd1234`,
+      portal,
+    );
+
+    expect(mocks.setToken).not.toHaveBeenCalled();
+    expect(wrapper.emitted("authenticated")).toBeUndefined();
+    expect(wrapper.text()).toContain("Couldn't join the party");
+    expect(mocks.isGuestSessionToken).toHaveBeenCalledWith("guest-token");
   });
 });
 
